@@ -1,17 +1,16 @@
 #include "ui_internal.h"
 #include "ui_tray.h"
 #include "ui_theme.h"
-#include "ui_feedback_dlg.h"
 #include "ui_settings_dlg.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-using namespace octans_ui;
+using namespace batterysentinel_ui;
 
 static constexpr size_t kMockPoolSize = 7;
 
 struct MockBackend {
-    octans_device_view_t pool[kMockPoolSize] = {};
+    batterysentinel_device_view_t pool[kMockPoolSize] = {};
     size_t active_count = 1; /* Opens on 1-device 1:1 panel; cycles 1 -> 2 -> 3 -> 4 -> 7 -> 0 (+ / - step) */
     int autostart = 1;
     bool is_dark = true;
@@ -34,16 +33,16 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 1. 无线鼠标: Logitech GPW4 鹰眼 (后端实机已测通 HID++ 2.0) */
     {
-        octans_device_view_t &d = m.pool[0];
+        batterysentinel_device_view_t &d = m.pool[0];
         d = {};
         strncpy(d.id, "logi-gpw4-046d-c54d", sizeof(d.id) - 1);
         wcsncpy(d.name, L"Logitech GPW4 \u9e70\u773c", 63);
         wcsncpy(d.brand, L"Logitech", 31);
         d.vid = 0x046D;
         d.pid = 0xC54D;
-        d.kind = OCTANS_DEV_MOUSE;
-        d.conn = OCTANS_CONN_DONGLE_24G;
-        d.power_state = OCTANS_PWR_DISCHARGING;
+        d.kind = BATTERYSENTINEL_DEV_MOUSE;
+        d.conn = BATTERYSENTINEL_CONN_DONGLE_24G;
+        d.power_state = BATTERYSENTINEL_PWR_DISCHARGING;
         d.battery_percent = 78;
         d.voltage_mv = 4050;
         d.signal_percent = 98;
@@ -54,16 +53,16 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 2. 无线键盘: Keychron Q1 Pro (后端内置 Keychron 2.4G, 充电中) */
     {
-        octans_device_view_t &d = m.pool[1];
+        batterysentinel_device_view_t &d = m.pool[1];
         d = {};
         strncpy(d.id, "keychron-q1pro-3434-d028", sizeof(d.id) - 1);
         wcsncpy(d.name, L"Keychron Q1 Pro", 63);
         wcsncpy(d.brand, L"Keychron", 31);
         d.vid = 0x3434;
         d.pid = 0xD028;
-        d.kind = OCTANS_DEV_KEYBOARD;
-        d.conn = OCTANS_CONN_DONGLE_24G;
-        d.power_state = OCTANS_PWR_CHARGING;
+        d.kind = BATTERYSENTINEL_DEV_KEYBOARD;
+        d.conn = BATTERYSENTINEL_CONN_DONGLE_24G;
+        d.power_state = BATTERYSENTINEL_PWR_CHARGING;
         d.battery_percent = 92;
         d.voltage_mv = 4180;
         d.signal_percent = 95;
@@ -74,16 +73,16 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 3. 无线耳机: HyperX Cloud III S (后端内置 HyperX 2.4G, 低电量告警 <=10%) */
     {
-        octans_device_view_t &d = m.pool[2];
+        batterysentinel_device_view_t &d = m.pool[2];
         d = {};
         strncpy(d.id, "hyperx-cloud3s-03f0-098d", sizeof(d.id) - 1);
         wcsncpy(d.name, L"HyperX Cloud III S", 63);
         wcsncpy(d.brand, L"HyperX", 31);
         d.vid = 0x03F0;
         d.pid = 0x098D;
-        d.kind = OCTANS_DEV_HEADSET;
-        d.conn = OCTANS_CONN_DONGLE_24G;
-        d.power_state = OCTANS_PWR_DISCHARGING;
+        d.kind = BATTERYSENTINEL_DEV_HEADSET;
+        d.conn = BATTERYSENTINEL_CONN_DONGLE_24G;
+        d.power_state = BATTERYSENTINEL_PWR_DISCHARGING;
         d.battery_percent = 8;
         d.voltage_mv = 3450;
         d.signal_percent = 91;
@@ -94,16 +93,16 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 4. 无线手柄: Xbox Elite 2 (后端内置 XInput/蓝牙, 中等电量 + 估算标识) */
     {
-        octans_device_view_t &d = m.pool[3];
+        batterysentinel_device_view_t &d = m.pool[3];
         d = {};
         strncpy(d.id, "xbox-elite2-045e-0b05", sizeof(d.id) - 1);
         wcsncpy(d.name, L"Xbox Elite 2 \u624b\u67c4", 63);
         wcsncpy(d.brand, L"Microsoft", 31);
         d.vid = 0x045E;
         d.pid = 0x0B05;
-        d.kind = OCTANS_DEV_GAMEPAD;
-        d.conn = OCTANS_CONN_BLUETOOTH;
-        d.power_state = OCTANS_PWR_DISCHARGING;
+        d.kind = BATTERYSENTINEL_DEV_GAMEPAD;
+        d.conn = BATTERYSENTINEL_CONN_BLUETOOTH;
+        d.power_state = BATTERYSENTINEL_PWR_DISCHARGING;
         d.battery_percent = 28;
         d.voltage_mv = 3680;
         d.signal_percent = -1;
@@ -114,14 +113,14 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 5. 真无线耳机: AirPods Pro 2 (Windows 系统蓝牙 DEVPKEY 通道, 已充满) */
     {
-        octans_device_view_t &d = m.pool[4];
+        batterysentinel_device_view_t &d = m.pool[4];
         d = {};
         strncpy(d.id, "bt-airpods-pro2", sizeof(d.id) - 1);
         wcsncpy(d.name, L"AirPods Pro 2", 63);
         wcsncpy(d.brand, L"Apple", 31);
-        d.kind = OCTANS_DEV_EARBUDS;
-        d.conn = OCTANS_CONN_BLUETOOTH;
-        d.power_state = OCTANS_PWR_FULL;
+        d.kind = BATTERYSENTINEL_DEV_EARBUDS;
+        d.conn = BATTERYSENTINEL_CONN_BLUETOOTH;
+        d.power_state = BATTERYSENTINEL_PWR_FULL;
         d.battery_percent = 100;
         d.voltage_mv = 0;
         d.signal_percent = -1;
@@ -136,14 +135,14 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 6. 无线触控笔: Surface Slim Pen 2 (标准 HID 0x0D 通道, 休眠态) */
     {
-        octans_device_view_t &d = m.pool[5];
+        batterysentinel_device_view_t &d = m.pool[5];
         d = {};
         strncpy(d.id, "hid-surface-pen2", sizeof(d.id) - 1);
         wcsncpy(d.name, L"Surface Slim Pen 2", 63);
         wcsncpy(d.brand, L"Microsoft", 31);
-        d.kind = OCTANS_DEV_STYLUS;
-        d.conn = OCTANS_CONN_BLUETOOTH;
-        d.power_state = OCTANS_PWR_SLEEPING;
+        d.kind = BATTERYSENTINEL_DEV_STYLUS;
+        d.conn = BATTERYSENTINEL_CONN_BLUETOOTH;
+        d.power_state = BATTERYSENTINEL_PWR_SLEEPING;
         d.battery_percent = 46;
         d.voltage_mv = 0;
         d.signal_percent = -1;
@@ -154,14 +153,14 @@ static void FillMockDevices(MockBackend &m) {
 
     /* 7. 蓝牙音箱: JBL Flip 6 (系统蓝牙通道, 离线态) */
     {
-        octans_device_view_t &d = m.pool[6];
+        batterysentinel_device_view_t &d = m.pool[6];
         d = {};
         strncpy(d.id, "bt-jbl-flip6", sizeof(d.id) - 1);
         wcsncpy(d.name, L"JBL Flip 6 \u97f3\u7bb1", 63);
         wcsncpy(d.brand, L"JBL", 31);
-        d.kind = OCTANS_DEV_SPEAKER;
-        d.conn = OCTANS_CONN_BLUETOOTH;
-        d.power_state = OCTANS_PWR_OFFLINE;
+        d.kind = BATTERYSENTINEL_DEV_SPEAKER;
+        d.conn = BATTERYSENTINEL_CONN_BLUETOOTH;
+        d.power_state = BATTERYSENTINEL_PWR_OFFLINE;
         d.battery_percent = -1;
         d.voltage_mv = 0;
         d.signal_percent = -1;
@@ -172,7 +171,7 @@ static void FillMockDevices(MockBackend &m) {
 }
 
 static void PushMockSnapshot() {
-    octans_ui_on_devices_changed(g_mock.pool, g_mock.active_count);
+    batterysentinel_ui_on_devices_changed(g_mock.pool, g_mock.active_count);
 }
 
 static void MockRequestRefresh(void *ctx) {
@@ -231,7 +230,7 @@ static DWORD WINAPI MockDiagnosticProc(LPVOID) {
     if (!report) return 0;
     int n = 0;
     n += snprintf(report + n, 24000 - n,
-        "#OCTANS-DIAG v1 ifaces=18 vendor=6 bt=2 xinput=0 recognized=2 marked=3 ms=1180 trunc=0\n"
+        "#BATTERYSENTINEL-DIAG v1 ifaces=18 vendor=6 bt=2 xinput=0 recognized=2 marked=3 ms=1180 trunc=0\n"
         "[meta]\napp=2.1.7 arch=x64 os=10.0.22631.4602 (Windows 11) locale=zh-CN mutex=ok\n"
         "hint kind=adapt brand=\"Logitech\" model=\"G Pro X\" conn=2.4G\n"
         "[recognized]\n"
@@ -275,16 +274,16 @@ static DWORD WINAPI MockDiagnosticProc(LPVOID) {
         "[rules]\nuser_rules=0 loaded=0 portable=0\n[end]\n");
     if (n > 23999) n = 23999;
     report[n] = '\0';
-    octans_ui_on_diagnostics_ready(0, report, static_cast<size_t>(n));
+    batterysentinel_ui_on_diagnostics_ready(0, report, static_cast<size_t>(n));
     free(report);
     return 0;
 }
 
-static int MockRequestDiagnostics(void *ctx, const octans_diag_request_t *req) {
+static int MockRequestDiagnostics(void *ctx, const batterysentinel_diag_request_t *req) {
     (void)ctx;
-    if (req->kind == OCTANS_DIAG_AGENT_PROBE) {
-        const char sample[] = OCTANS_AGENT_PROBE_HEADER " | Demo\r\nHID=1 BT=0 XInput=0\r\nOctans HID Probe: 1 interface(s) enumerated\n[00] VID=062A PID=38CF MI=01 UP=FF41:FF41 IN=29 OUT=4 FEAT=0\n\nOctans Bluetooth Probe: 0 device(s) with DEVPKEY_Bluetooth_Battery\n";
-        octans_ui_on_diagnostics_ready(0, sample, sizeof(sample) - 1);
+    if (req->kind == BATTERYSENTINEL_DIAG_AGENT_PROBE) {
+        const char sample[] = BATTERYSENTINEL_AGENT_PROBE_HEADER " | Demo\r\nHID=1 BT=0 XInput=0\r\nBatterySentinel HID Probe: 1 interface(s) enumerated\n[00] VID=062A PID=38CF MI=01 UP=FF41:FF41 IN=29 OUT=4 FEAT=0\n\nBatterySentinel Bluetooth Probe: 0 device(s) with DEVPKEY_Bluetooth_Battery\n";
+        batterysentinel_ui_on_diagnostics_ready(0, sample, sizeof(sample) - 1);
         return 0;
     }
     HANDLE h = CreateThread(nullptr, 0, MockDiagnosticProc, nullptr, 0, nullptr);
@@ -301,7 +300,7 @@ static void DemoSimulateDrainCharge() {
         g_mock.pool[0].is_low_battery = 0;
 
         g_mock.pool[1].battery_percent = 100;
-        g_mock.pool[1].power_state = OCTANS_PWR_FULL;
+        g_mock.pool[1].power_state = BATTERYSENTINEL_PWR_FULL;
         g_mock.pool[1].voltage_mv = 4200;
 
         g_mock.pool[2].battery_percent = 9;
@@ -317,7 +316,7 @@ static void DemoSimulateDrainCharge() {
         g_mock.pool[0].is_low_battery = 0;
 
         g_mock.pool[1].battery_percent = 92;
-        g_mock.pool[1].power_state = OCTANS_PWR_CHARGING;
+        g_mock.pool[1].power_state = BATTERYSENTINEL_PWR_CHARGING;
         g_mock.pool[1].voltage_mv = 4180;
 
         g_mock.pool[2].battery_percent = 8;
@@ -334,10 +333,10 @@ static void DemoSimulateDrainCharge() {
 
 static void DemoToggleCharging() {
     auto &kb = g_mock.pool[1];
-    if (kb.power_state == OCTANS_PWR_CHARGING) {
-        kb.power_state = OCTANS_PWR_DISCHARGING;
+    if (kb.power_state == BATTERYSENTINEL_PWR_CHARGING) {
+        kb.power_state = BATTERYSENTINEL_PWR_DISCHARGING;
     } else {
-        kb.power_state = OCTANS_PWR_CHARGING;
+        kb.power_state = BATTERYSENTINEL_PWR_CHARGING;
     }
     kb.updated_ms = GetTickCount64();
     PushMockSnapshot();
@@ -345,7 +344,7 @@ static void DemoToggleCharging() {
 
 static void DemoToggleTheme() {
     g_mock.is_dark = !g_mock.is_dark;
-    octans_ui_on_theme_changed(g_mock.is_dark ? 1 : 0);
+    batterysentinel_ui_on_theme_changed(g_mock.is_dark ? 1 : 0);
 }
 
 static void DemoCycleCount() {
@@ -410,7 +409,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
     FillMockDevices(g_mock);
     g_mock.is_dark = DetectSystemDarkMode();
 
-    octans_backend_ops_t ops = {};
+    batterysentinel_backend_ops_t ops = {};
     ops.request_refresh   = MockRequestRefresh;
     ops.set_pinned_device = MockSetPinnedDevice;
     ops.set_device_alias  = MockSetDeviceAlias;
@@ -419,25 +418,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
     ops.request_quit      = MockRequestQuit;
     ops.request_diagnostics = MockRequestDiagnostics;
 
-    bool open_feedback = wcsstr(lpCmdLine, L"--feedback") != nullptr;
     bool open_settings = wcsstr(lpCmdLine, L"--settings") != nullptr;
-    bool dry_run = wcsstr(lpCmdLine, L"--fb-dry-run") != nullptr;
-    FeedbackSetDryRun(dry_run);
-    /* Visual-preview presets: --fb-state=0|1|2 (adapt/bug/idea) pre-fills the
-     * draft so the window opens in that finished state; --fb-diag also marks
-     * the diagnostic run as successful with a fake report. */
-    int fb_state = -1;
-    if (const wchar_t *p = wcsstr(lpCmdLine, L"--fb-state=")) {
-        fb_state = _wtoi(p + 11);
-        if (fb_state < 0 || fb_state > 2) fb_state = -1;
-    }
-    bool fb_diag = wcsstr(lpCmdLine, L"--fb-diag") != nullptr;
-    bool fb_sheet = wcsstr(lpCmdLine, L"--fb-sheet") != nullptr;
-    if (fb_state >= 0) {
-        octans_ui::FeedbackSeedDraftForDemo(fb_state, 0, 0);
-    }
 
-    if (octans_ui_init(&ops, &g_mock) != 0) {
+    if (batterysentinel_ui_init(&ops, &g_mock) != 0) {
         return 1;
     }
 
@@ -447,7 +430,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
     hooks.user_ctx   = &g_mock;
     ActionSetDemoHooks(&hooks);
     if (wcsstr(lpCmdLine, L"--dark")) {
-        octans_ui_on_theme_changed(1);
+        batterysentinel_ui_on_theme_changed(1);
     }
 
     PushMockSnapshot();
@@ -461,13 +444,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
     if (open_settings) {
         ShowSettingsDialog(nullptr);
         ShowPendingSettingsPage();
-    } else if (open_feedback || fb_state >= 0) {
-        ShowFeedbackWindow(nullptr);
-        if (fb_state >= 0 && fb_diag) {
-            octans_ui::FeedbackSeedDraftForDemo(fb_state, 1, fb_sheet ? 1 : 0);
-        }
     } else {
-        octans_ui_show_panel(anchor.x, anchor.y);
+        batterysentinel_ui_show_panel(anchor.x, anchor.y);
     }
 
     int smoke_ms = ParseSmokeMs(lpCmdLine);
@@ -480,7 +458,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (smoke_timer != 0 && msg.message == WM_TIMER && msg.hwnd == nullptr && msg.wParam == smoke_timer) {
             KillTimer(nullptr, smoke_timer);
-            octans_ui_hide_panel();
+            batterysentinel_ui_hide_panel();
             PostQuitMessage(0);
             continue;
         }
@@ -488,6 +466,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR lpCmdLine, int) {
         DispatchMessageW(&msg);
     }
 
-    octans_ui_shutdown();
+    batterysentinel_ui_shutdown();
     return 0;
 }

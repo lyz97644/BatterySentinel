@@ -54,8 +54,8 @@ body:
   - type: textarea
     id: notes
     attributes:
-      label: Octans 里的表现 / What Octans Shows
-      placeholder: 例如，2.4G 下能看到电量，插线后没有充电提示 / e.g. Octans shows the battery level over 2.4 GHz but shows no charging indicator when I plug in the cable
+      label: BatterySentinel 里的表现 / What BatterySentinel Shows
+      placeholder: 例如，2.4G 下能看到电量，插线后没有充电提示 / e.g. BatterySentinel shows the battery level over 2.4 GHz but shows no charging indicator when I plug in the cable
     validations:
       required: false
 
@@ -72,10 +72,10 @@ body:
     attributes:
       label: 设备诊断（必填） / Device Diagnostics (Required)
       description: |
-        从 Octans 工单页面跳转后，请按 **Ctrl+V** 粘贴报告。报告较长时，请将保存的完整 .txt 文件拖到这里作为附件。
-        手动诊断请在 Windows 开始菜单搜索「设备诊断」，打开 **Octans 设备诊断 (Diagnostics)**。选择目标设备，按提示完成操作，检查后复制全文或另存为文件。旧版若打开记事本，请全选并复制。
+        从 BatterySentinel 工单页面跳转后，请按 **Ctrl+V** 粘贴报告。报告较长时，请将保存的完整 .txt 文件拖到这里作为附件。
+        手动诊断请在 Windows 开始菜单搜索「设备诊断」，打开 **BatterySentinel 设备诊断 (Diagnostics)**。选择目标设备，按提示完成操作，检查后复制全文或另存为文件。旧版若打开记事本，请全选并复制。
 
-        Paste the report copied by Octans with **Ctrl+V**, or drag the full .txt file here for a large report.
-        To collect it manually, search the Windows Start menu for **设备诊断**, open **Octans 设备诊断 (Diagnostics)**, select your device and follow the prompts. Review and copy or save the report. For older versions, copy all text from Notepad.
+        Paste the report copied by BatterySentinel with **Ctrl+V**, or drag the full .txt file here for a large report.
+        To collect it manually, search the Windows Start menu for **设备诊断**, open **BatterySentinel 设备诊断 (Diagnostics)**, select your device and follow the prompts. Review and copy or save the report. For older versions, copy all text from Notepad.
     validations:
       required: true

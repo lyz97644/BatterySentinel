@@ -16,7 +16,7 @@
 #include "misiom.h"
 #include "../core/hid_dev.h"
 
-#define OCTANS_MISIOM_IOCTL 0x002214D3u
+#define BATTERYSENTINEL_MISIOM_IOCTL 0x002214D3u
 
 static const GUID kMisiomAudioInterfaceGuid = {
     0x6994AD04u, 0x93EFu, 0x11D0u, {0xA3u, 0xCCu, 0x00u, 0xA0u, 0xC9u, 0x22u, 0x31u, 0x96u}
@@ -26,7 +26,7 @@ static const GUID kMisiomDeviceControlGuid = {
     0x50894FA4u, 0x9206u, 0x4A91u, {0x87u, 0x28u, 0xCFu, 0x6Fu, 0x26u, 0x8Fu, 0x27u, 0x1Du}
 };
 
-static const octans_misiom_device_t kMisiomWirelessDevices[] = {
+static const batterysentinel_misiom_device_t kMisiomWirelessDevices[] = {
     {0x39A5u, 0x3D21u, "Misiom Aries Pro"},
     {0x39A5u, 0x3D22u, "Misiom Aries Ultra"},
     {0x39A5u, 0x3111u, "Misiom Aries Ultra Base"},
@@ -62,7 +62,7 @@ static const wchar_t *find_substr_ci_w(const wchar_t *hay, const wchar_t *needle
     return NULL;
 }
 
-const octans_misiom_device_t *octans_misiom_match_device_path(const wchar_t *path,
+const batterysentinel_misiom_device_t *batterysentinel_misiom_match_device_path(const wchar_t *path,
                                                               int require_xmosctl_suffix,
                                                               int *out_mi) {
     if (out_mi) *out_mi = -1;
@@ -114,7 +114,7 @@ static void write_le32(uint8_t *dst, uint32_t v) {
     dst[3] = (uint8_t)((v >> 24) & 0xFFu);
 }
 
-void octans_misiom_build_request(uint8_t request_code, int is_read, uint8_t out128[128]) {
+void batterysentinel_misiom_build_request(uint8_t request_code, int is_read, uint8_t out128[128]) {
     if (!out128) return;
     memset(out128, 0, 128u);
     write_le32(out128 + 0, 23u);
@@ -124,18 +124,18 @@ void octans_misiom_build_request(uint8_t request_code, int is_read, uint8_t out1
     write_le32(out128 + 24, is_read ? 1u : 0u);
 }
 
-int octans_misiom_parse_battery(const uint8_t *buf, size_t len, octans_proto_reading_t *out) {
+int batterysentinel_misiom_parse_battery(const uint8_t *buf, size_t len, batterysentinel_proto_reading_t *out) {
     if (!buf || len < 2u || !out) return 0;
     if (buf[0] == 0x00u && buf[1] == 0x00u) {
         out->offline = 1;
-        out->power_state = OCTANS_PWR_OFFLINE;
+        out->power_state = BATTERYSENTINEL_PWR_OFFLINE;
         return 1;
     }
     if (buf[0] != 0x87u || buf[1] == 0u || buf[1] > 100u) {
         return 0;
     }
     out->battery_percent = (int8_t)buf[1];
-    out->power_state = OCTANS_PWR_DISCHARGING;
+    out->power_state = BATTERYSENTINEL_PWR_DISCHARGING;
     out->valid = 1;
     return 1;
 }
@@ -177,7 +177,7 @@ static void extract_misiom_instance_key(const wchar_t *path, wchar_t *out, size_
     out[pos] = L'\0';
 }
 
-void octans_misiom_format_stable_id(uint16_t vid, uint16_t pid, const wchar_t *path, char *out, size_t cap) {
+void batterysentinel_misiom_format_stable_id(uint16_t vid, uint16_t pid, const wchar_t *path, char *out, size_t cap) {
     if (!out || cap == 0u) return;
     wchar_t key[128];
     extract_misiom_instance_key(path, key, ARRAYSIZE(key));
@@ -204,7 +204,7 @@ typedef struct misiom_path_entry {
 } misiom_path_entry_t;
 
 typedef struct misiom_group {
-    const octans_misiom_device_t *dev;
+    const batterysentinel_misiom_device_t *dev;
     wchar_t inst_key[128];
     misiom_path_entry_t paths[4];
     size_t path_count;
@@ -250,7 +250,7 @@ static void collect_candidates(const GUID *guid,
     if (CM_Get_Device_Interface_ListW((LPGUID)guid, NULL, buf, len_chars, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) == CR_SUCCESS) {
         for (const wchar_t *p = buf; *p; p += wcslen(p) + 1u) {
             int mi = -1;
-            const octans_misiom_device_t *dev = octans_misiom_match_device_path(p, require_xmosctl, &mi);
+            const batterysentinel_misiom_device_t *dev = batterysentinel_misiom_match_device_path(p, require_xmosctl, &mi);
             if (!dev) continue;
 
             wchar_t inst_key[128];
@@ -281,8 +281,8 @@ static void collect_candidates(const GUID *guid,
     free(buf);
 }
 
-static int query_misiom_path(const octans_misiom_device_t *dev, const wchar_t *path, octans_proto_reading_t *out) {
-    if (octans_hid_paused()) return 0;
+static int query_misiom_path(const batterysentinel_misiom_device_t *dev, const wchar_t *path, batterysentinel_proto_reading_t *out) {
+    if (batterysentinel_hid_paused()) return 0;
     HANDLE h = CreateFileW(
         path,
         GENERIC_READ | GENERIC_WRITE,
@@ -296,13 +296,13 @@ static int query_misiom_path(const octans_misiom_device_t *dev, const wchar_t *p
 
     uint8_t req[128];
     uint8_t resp[128];
-    octans_misiom_build_request(0x87u, 1, req);
+    batterysentinel_misiom_build_request(0x87u, 1, req);
 
     int ok = 0;
-    for (int attempt = 0; attempt < 2 && !octans_hid_paused(); ++attempt) {
+    for (int attempt = 0; attempt < 2 && !batterysentinel_hid_paused(); ++attempt) {
         memset(resp, 0, sizeof(resp));
         DWORD returned = 0;
-        if (!DeviceIoControl(h, OCTANS_MISIOM_IOCTL, req, sizeof(req), resp, sizeof(resp), &returned, NULL)) {
+        if (!DeviceIoControl(h, BATTERYSENTINEL_MISIOM_IOCTL, req, sizeof(req), resp, sizeof(resp), &returned, NULL)) {
             DWORD err = GetLastError();
             /* ERROR_INVALID_FUNCTION (1) means firmware explicitly does not support 0x87 battery query */
             if (err == ERROR_INVALID_FUNCTION) break;
@@ -310,9 +310,9 @@ static int query_misiom_path(const octans_misiom_device_t *dev, const wchar_t *p
             break;
         }
 
-        size_t len = octans_misiom_reply_size(resp, returned);
-        octans_reading_init(out);
-        if (octans_misiom_parse_battery(resp, len, out)) {
+        size_t len = batterysentinel_misiom_reply_size(resp, returned);
+        batterysentinel_reading_init(out);
+        if (batterysentinel_misiom_parse_battery(resp, len, out)) {
             ok = 1;
             break;
         }
@@ -329,18 +329,18 @@ static int query_misiom_path(const octans_misiom_device_t *dev, const wchar_t *p
 
     out->vid = dev->vid;
     out->pid = dev->pid;
-    out->kind = OCTANS_DEV_HEADSET;
-    out->conn = OCTANS_CONN_DONGLE_24G;
+    out->kind = BATTERYSENTINEL_DEV_HEADSET;
+    out->conn = BATTERYSENTINEL_CONN_DONGLE_24G;
     wcsncpy(out->brand, L"Misiom", 31u);
     out->brand[31] = L'\0';
     MultiByteToWideChar(CP_UTF8, 0, dev->name, -1, out->name, 64);
     out->name[63] = L'\0';
-    octans_misiom_format_stable_id(dev->vid, dev->pid, path, out->stable_id, sizeof(out->stable_id));
+    batterysentinel_misiom_format_stable_id(dev->vid, dev->pid, path, out->stable_id, sizeof(out->stable_id));
     snprintf(out->source_tag, sizeof(out->source_tag), "misiom_xmosctl");
     return 1;
 }
 
-size_t octans_misiom_poll_all(const octans_merge_state_t *schedule, octans_proto_reading_t *out, size_t max_out) {
+size_t batterysentinel_misiom_poll_all(const batterysentinel_merge_state_t *schedule, batterysentinel_proto_reading_t *out, size_t max_out) {
     if (!out || max_out == 0u) return 0u;
 
     misiom_group_t groups[16];
@@ -351,12 +351,12 @@ size_t octans_misiom_poll_all(const octans_merge_state_t *schedule, octans_proto
 
     size_t count = 0u;
     for (size_t i = 0; i < group_count && count < max_out; ++i) {
-        octans_proto_reading_t r;
+        batterysentinel_proto_reading_t r;
         for (size_t j = 0; j < groups[i].path_count; ++j) {
             char key[64];
-            octans_misiom_format_stable_id(groups[i].dev->vid, groups[i].dev->pid,
+            batterysentinel_misiom_format_stable_id(groups[i].dev->vid, groups[i].dev->pid,
                                            groups[i].paths[j].path, key, sizeof(key));
-            if (octans_merge_deferred(schedule, key, 0)) break;
+            if (batterysentinel_merge_deferred(schedule, key, 0)) break;
             if (query_misiom_path(groups[i].dev, groups[i].paths[j].path, &r)) {
                 strcpy(r.poll_group, key);
                 out[count++] = r;

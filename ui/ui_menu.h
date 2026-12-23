@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_MENU_H
-#define OCTANS_UI_MENU_H
+#ifndef BATTERYSENTINEL_UI_MENU_H
+#define BATTERYSENTINEL_UI_MENU_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 struct ThemePalette;
 
@@ -21,6 +21,6 @@ void DrawDeleteRow(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *brush, ID2D1Stro
  * - MENU_MODE_PANEL_GENERAL : General settings menu (no device-specific Pin/Rename) */
 void ShowApplePopoverMenu(HWND owner, int screen_x, int screen_y, int device_index, MenuMode mode);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_MENU_H */
+#endif /* BATTERYSENTINEL_UI_MENU_H */

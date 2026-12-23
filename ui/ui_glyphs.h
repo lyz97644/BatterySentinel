@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_GLYPHS_H
-#define OCTANS_UI_GLYPHS_H
+#ifndef BATTERYSENTINEL_UI_GLYPHS_H
+#define BATTERYSENTINEL_UI_GLYPHS_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 /* Draw a smooth circular progress arc centered at (cx, cy), starting at 12 o'clock (-90 deg).
  * Handles 0%, 100%, and optional bottom-notch gap cleanly without SVG/D2D 360-deg degeneracy. */
@@ -25,7 +25,7 @@ void DrawDeviceGlyph(
     ID2D1Factory *factory,
     ID2D1RenderTarget *rt,
     ID2D1Brush *brush,
-    octans_device_kind_t kind,
+    batterysentinel_device_kind_t kind,
     float cx, float cy,
     float half_size,
     bool compact_tray = false
@@ -38,7 +38,7 @@ void DrawPulsarDeviceFrame(
     ID2D1RenderTarget *rt,
     ID2D1Brush *brush,
     ID2D1StrokeStyle *round_cap_style,
-    octans_device_kind_t kind,
+    batterysentinel_device_kind_t kind,
     float cx, float cy,
     float box_size
 );
@@ -100,14 +100,14 @@ void DrawQuasarDualArcs(
     float fraction
 );
 
-/* Draw Scheme 1 (Octans, Default) translucent 3-stop gradient liquid-filled device silhouette
+/* Draw Scheme 1 (BatterySentinel, Default) translucent 3-stop gradient liquid-filled device silhouette
  * (48x48 viewBox scaled to `size`). When wave_time_sec >= 0, renders gentle dual-layer flowing waves
  * (panel mode); when wave_time_sec < 0, renders a clean static vertical gradient (tray mode). */
 void DrawLiquidSilhouetteGlyph(
     ID2D1Factory *factory,
     ID2D1RenderTarget *rt,
     ID2D1StrokeStyle *round_cap_style,
-    octans_device_kind_t kind,
+    batterysentinel_device_kind_t kind,
     float cx, float cy,
     float size,
     float fraction,
@@ -196,6 +196,6 @@ void DrawOrbitalSpinner(
     ID2D1StrokeStyle *stroke_style
 );
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_GLYPHS_H */
+#endif /* BATTERYSENTINEL_UI_GLYPHS_H */

@@ -1,16 +1,16 @@
-#ifndef OCTANS_UI_TRAY_H
-#define OCTANS_UI_TRAY_H
+#ifndef BATTERYSENTINEL_UI_TRAY_H
+#define BATTERYSENTINEL_UI_TRAY_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 bool TrayInit(HWND host_hwnd);
 void TrayShutdown();
 
 /* Sync all tray icons (1 fallback icon if 0 pinned devices are active, or 1 dedicated icon per pinned device). */
 void TraySyncAll(
-    const octans_device_view_t *devices,
+    const batterysentinel_device_view_t *devices,
     size_t count,
     const char (*pinned_ids)[64],
     size_t pinned_count,
@@ -27,7 +27,7 @@ bool TrayGetIconRectForUid(UINT tray_uid, RECT *out_rc);
 /* Query screen anchor point for a specific tray icon uID (0 = first active icon, falls back to cursor). */
 POINT TrayGetAnchorPoint(UINT tray_uid = 0);
 
-/* Resolve taskbar-visible anchor point (prefers unpinned Octans logo, else pinned icon on taskbar,
+/* Resolve taskbar-visible anchor point (prefers unpinned BatterySentinel logo, else pinned icon on taskbar,
  * else overflow/chevron area when all icons are inside the overflow popup). */
 bool TrayGetTaskbarAnchorPoint(POINT *out_pt);
 
@@ -39,9 +39,12 @@ void TrayReleaseRenderCache();
 // Tray icons and taskbar surfaces are drawn on the same UI thread.
 HRESULT CreateTrayRenderTarget(const D2D1_RENDER_TARGET_PROPERTIES &props, ID2D1DCRenderTarget **out);
 
-/* Show a Windows native system warning notification (prefers device's pinned tray slot, else Slot 0). */
+/* Show a Windows native system balloon notification (prefers device's pinned tray slot, else Slot 0).
+ * info_flags selects NIIF_WARNING (low battery) or NIIF_INFO (fully charged). */
+void TrayShowBalloon(const char *preferred_device_id, const wchar_t *title,
+                     const wchar_t *body, DWORD info_flags);
 void TrayShowWarningBalloon(const char *preferred_device_id, const wchar_t *title, const wchar_t *body);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_TRAY_H */
+#endif /* BATTERYSENTINEL_UI_TRAY_H */

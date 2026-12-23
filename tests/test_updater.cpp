@@ -1,6 +1,6 @@
 // Exercise the production parser and source selection without making network requests.
 #include "../ui/ui_updater.cpp"
-using namespace octans_ui;
+using namespace batterysentinel_ui;
 
 static const char sha[] = "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
 static char replies[4][2048];
@@ -15,8 +15,8 @@ static bool Fetch(WinHttpApi &, const wchar_t *url, char *buf, size_t cap, size_
 
 static void Reply(int i, const char *version, const char *digest = sha) {
     char url[256];
-    const char *repo = i % 2 ? "github.com/s0ng1v" : "atomgit.com/gcw_dkdsv0bD";
-    snprintf(url, sizeof(url), "https://%s/Octans/releases/download/v%s/Octans-Setup-v%s.exe", repo, version, version);
+    const char *repo = i % 2 ? "github.com/BatterySentinel" : "atomgit.com/BatterySentinel";
+    snprintf(url, sizeof(url), "https://%s/BatterySentinel/releases/download/v%s/BatterySentinel-Setup-v%s.exe", repo, version, version);
     if (i < 2) {
         const char *fmt = i ?
             R"({"tag_name":"v%s","assets":[{"uploader":{"test":"}"},"digest":"sha256:%s","browser_download_url":"%s"}]})" :
@@ -76,9 +76,9 @@ int main() {
     Reply(0, "9.1.9");
     strcpy(strstr(replies[0], "]}"), "],\"prerelease\":true}");
     CHECK(!resolve());
-    Reply(0, "1.0.0");
+    Reply(0, "0.9.9");
     CHECK(!resolve() && *info.error_msg);
-    Reply(0, OCTANS_VERSION_STR);
+    Reply(0, BATTERYSENTINEL_VERSION_STR);
     CHECK(resolve() && !info.has_update);
     cancel = 1;
     CHECK(!resolve() && !queries);

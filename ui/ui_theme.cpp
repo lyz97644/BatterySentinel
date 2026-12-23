@@ -1,6 +1,6 @@
 #include "ui_theme.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 bool DetectSystemDarkMode() {
     DWORD value = 1;
@@ -148,14 +148,14 @@ ThemePalette LerpThemePalette(const ThemePalette &a, const ThemePalette &b, floa
     return p;
 }
 
-bool IsDeviceMuted(const octans_device_view_t &dev) {
-    return dev.power_state == OCTANS_PWR_SLEEPING ||
-           dev.power_state == OCTANS_PWR_OFFLINE;
+bool IsDeviceMuted(const batterysentinel_device_view_t &dev) {
+    return dev.power_state == BATTERYSENTINEL_PWR_SLEEPING ||
+           dev.power_state == BATTERYSENTINEL_PWR_OFFLINE;
 }
 
-D2D1_COLOR_F GetDeviceAccentColor(const octans_device_view_t &dev, const ThemePalette &pal, TrayStyle style) {
+D2D1_COLOR_F GetDeviceAccentColor(const batterysentinel_device_view_t &dev, const ThemePalette &pal, TrayStyle style) {
     (void)style;
-    /* Unified Octans semantic colors shared identically across Octans / Nebula / Pulsar:
+    /* Unified BatterySentinel semantic colors shared identically across BatterySentinel / Nebula / Pulsar:
      *   <= 10%     : Coral Red   (#FF5C6C)
      *   11% .. 40% : Warm Amber  (#FFB02E)
      *   > 40%      : Emerald     (#34DE89)
@@ -164,10 +164,10 @@ D2D1_COLOR_F GetDeviceAccentColor(const octans_device_view_t &dev, const ThemePa
     if (IsDeviceMuted(dev) || dev.battery_percent < 0) {
         return pal.ring_muted;
     }
-    if (dev.power_state == OCTANS_PWR_CHARGING) {
+    if (dev.power_state == BATTERYSENTINEL_PWR_CHARGING) {
         return HexColor(0x38BDF8, 1.0f);
     }
-    if (dev.power_state == OCTANS_PWR_FULL) {
+    if (dev.power_state == BATTERYSENTINEL_PWR_FULL) {
         return HexColor(0x34DE89, 1.0f);
     }
     if (dev.is_low_battery || dev.battery_percent <= 10) {
@@ -179,7 +179,7 @@ D2D1_COLOR_F GetDeviceAccentColor(const octans_device_view_t &dev, const ThemePa
     return HexColor(0x34DE89, 1.0f);
 }
 
-LiquidGradientColors GetDeviceLiquidColors(const octans_device_view_t &dev, const ThemePalette &pal) {
+LiquidGradientColors GetDeviceLiquidColors(const batterysentinel_device_view_t &dev, const ThemePalette &pal) {
     (void)pal;
     LiquidGradientColors c = {};
     if (IsDeviceMuted(dev) || dev.battery_percent < 0) {
@@ -189,7 +189,7 @@ LiquidGradientColors GetDeviceLiquidColors(const octans_device_view_t &dev, cons
         c.wave_back = HexColor(0xD4D4D8, 0.50f);
         return c;
     }
-    if (dev.power_state == OCTANS_PWR_CHARGING) {
+    if (dev.power_state == BATTERYSENTINEL_PWR_CHARGING) {
         /* Kit charging palette: #9BE7FF -> #38BDF8 -> #0EA5E9 (back #CBEFFF) */
         c.top       = HexColor(0x9BE7FF, 1.0f);
         c.mid       = HexColor(0x38BDF8, 1.0f);
@@ -197,7 +197,7 @@ LiquidGradientColors GetDeviceLiquidColors(const octans_device_view_t &dev, cons
         c.wave_back = HexColor(0xCBEFFF, 1.0f);
         return c;
     }
-    if (dev.power_state == OCTANS_PWR_FULL) {
+    if (dev.power_state == BATTERYSENTINEL_PWR_FULL) {
         c.top       = HexColor(0x82F7C6, 1.0f);
         c.mid       = HexColor(0x34DE89, 1.0f);
         c.bot       = HexColor(0x1EC673, 1.0f);
@@ -263,4 +263,4 @@ void ClearWin11BackdropForExit(HWND hwnd) {
     DwmSetWindowAttribute(hwnd, 33, &none, sizeof(none));
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

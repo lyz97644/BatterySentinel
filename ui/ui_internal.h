@@ -1,5 +1,5 @@
-#ifndef OCTANS_UI_INTERNAL_H
-#define OCTANS_UI_INTERNAL_H
+#ifndef BATTERYSENTINEL_UI_INTERNAL_H
+#define BATTERYSENTINEL_UI_INTERNAL_H
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -28,9 +28,9 @@
 #include <string.h>
 #include <math.h>
 
-#include "octans_ui_api.h"
+#include "batterysentinel_ui_api.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 /* Fixed-size capacity — zero dynamic heap churn on hot UI updates. */
 static constexpr size_t MAX_DEVICES = 16;
@@ -62,7 +62,7 @@ enum ThemeMode : uint8_t {
 };
 
 enum TrayStyle : uint8_t {
-    TRAY_STYLE_OCTANS = 0, /* Scheme 1 (Default): Liquid silhouette fill with 3-stop gradient (+ flowing wave in panel) */
+    TRAY_STYLE_BATTERYSENTINEL = 0, /* Scheme 1 (Default): Liquid silhouette fill with 3-stop gradient (+ flowing wave in panel) */
     TRAY_STYLE_NEBULA = 1, /* Scheme 2: Classic circular battery ring + sleek outline icons */
     TRAY_STYLE_PULSAR = 2, /* Scheme 3: 12-segment precision dial (panel) + stacked icon & battery number (tray) */
     TRAY_STYLE_QUASAR = 3  /* Scheme 4: 12-segment precision dial (panel) + hollow outline with centered hero digits (tray) */
@@ -93,10 +93,21 @@ enum MenuMode : uint8_t {
 static constexpr float kDefaultTrayScale = 0.50f;
 static constexpr float kMaxTrayScale     = 1.50f;
 
-static constexpr int kDefaultLowBatteryAlertPct = 10;
-static constexpr int kMinAlertPct               = 1;
-static constexpr int kMaxAlertPct               = 50;
+/* Global low-battery alert: one switch + one threshold applied to every device. */
+static constexpr int kDefaultLowBatteryAlertPct = 20;
+static constexpr int kMinAlertPct               = 10;
+static constexpr int kMaxAlertPct               = 60;
 static constexpr int kAlertHysteresisPct        = 5;
+/* Allowed alert thresholds: 10,20,30,40,50,60 (six steps). */
+static constexpr int kAlertStepPct              = 10;
+
+/* Low-battery notification channel selection (global). */
+enum NotifyMode : uint8_t {
+    NOTIFY_MODE_TRAY   = 0, /* Transient tray balloon only */
+    NOTIFY_MODE_CENTER = 1, /* Notification center toast only */
+    NOTIFY_MODE_BOTH   = 2  /* Both tray balloon and notification center */
+};
+static constexpr int kDefaultNotifyMode = NOTIFY_MODE_BOTH;
 
 /* Minimal zero-overhead COM smart pointer (no WRL/STL dependency). */
 template <typename T>
@@ -307,7 +318,7 @@ static inline void DisableWindowIme(HWND hwnd) {
 void ScheduleIdleCleanup(UINT delay_ms = 1200u);
 void ScheduleDiagnosticCleanup();
 
-/* Optional internal hook for standalone demo_main.cpp (never exposed in octans_ui_api.h). */
+/* Optional internal hook for standalone demo_main.cpp (never exposed in batterysentinel_ui_api.h). */
 struct DemoMenuHooks {
     void (*on_action)(int action_id, void *user_ctx); /* 1=drain/charge, 2=toggle_chg, 3=toggle_theme, 4=cycle_count */
     bool (*handle_key)(WPARAM vk, void *user_ctx);
@@ -383,12 +394,20 @@ struct UiState : DisplayPrefs {
     uint64_t scan_completed_ms = 0;
     bool refresh_pending = false;
     uint64_t last_inactive_hide_ms = 0;
-    TrayStyle tray_style = TRAY_STYLE_OCTANS;
+    TrayStyle tray_style = TRAY_STYLE_BATTERYSENTINEL;
     UiLanguage language = UI_LANG_ZH_CN;
     float tray_scale = 0.0f;
     bool has_custom_panel_pos = false;
     int custom_panel_x = 0;
     int custom_panel_y = 0;
+
+    /* Global low-battery alert (single switch + threshold for all devices). */
+    bool global_alert_enabled = true;
+    int global_alert_threshold = kDefaultLowBatteryAlertPct;
+    /* Global full-charge alert: fires once after a device transitions from
+     * charging to fully charged; shares notify_mode with low-battery alerts. */
+    bool global_full_alert_enabled = true;
+    int notify_mode = kDefaultNotifyMode;  /* NotifyMode: tray / center / both */
 
     /* Lightweight daily background version check (read-only, user-toggleable) */
     bool auto_check_updates = true;
@@ -397,7 +416,7 @@ struct UiState : DisplayPrefs {
     bool update_check_running = false;
     char update_version[32] = {};
 
-    octans_backend_ops_t ops = {};
+    batterysentinel_backend_ops_t ops = {};
     void (*request_background_refresh)(void *ctx) = nullptr;
     void *backend_ctx = nullptr;
 
@@ -406,11 +425,11 @@ struct UiState : DisplayPrefs {
     HWND active_menu_hwnd = nullptr;
 
     SRWLOCK pending_lock = SRWLOCK_INIT;
-    octans_device_view_t pending_devices[OCTANS_SNAPSHOT_CAP] = {};
+    batterysentinel_device_view_t pending_devices[BATTERYSENTINEL_SNAPSHOT_CAP] = {};
     size_t pending_count = 0;
     bool has_pending_devices = false;
 
-    octans_device_view_t devices[MAX_DEVICES] = {};
+    batterysentinel_device_view_t devices[MAX_DEVICES] = {};
     size_t device_count = 0;
 
     /* Multi-device tray pinning: user can pin any number of devices simultaneously. */
@@ -424,11 +443,11 @@ struct UiState : DisplayPrefs {
     /* Per-device manual icon overrides persisted under [DeviceIcons] in config.ini. */
     struct DeviceKindOverride {
         char id[64];
-        octans_device_kind_t kind;
+        batterysentinel_device_kind_t kind;
     };
     DeviceKindOverride kind_overrides[MAX_DEVICES] = {};
     size_t kind_override_count = 0;
-    octans_device_kind_t raw_kinds[MAX_DEVICES] = {};
+    batterysentinel_device_kind_t raw_kinds[MAX_DEVICES] = {};
 
     /* Per-device tray/panel style overrides persisted under [DeviceStyles] in config.ini. */
     struct DeviceStyleOverride {
@@ -455,10 +474,12 @@ struct UiState : DisplayPrefs {
     DeviceAlertConfig alert_configs[MAX_DEVICES] = {};
     size_t alert_config_count = 0;
 
-    /* Per-device in-memory low-battery alert latch (prevents repeated popups until recharged). */
+    /* Per-device in-memory alert latches (prevent repeated popups between charge cycles). */
     struct DeviceAlertLatch {
         char id[64];
-        bool alerted;
+        bool alerted;         /* Low-battery alert already fired */
+        bool below_full_seen; /* Observed CHARGING below 100% in this charge cycle */
+        bool full_alerted;    /* Full-charge alert already fired */
     };
     DeviceAlertLatch alert_latches[MAX_DEVICES] = {};
     size_t alert_latch_count = 0;
@@ -472,13 +493,15 @@ UiState &GetState();
 bool IsDevicePinned(const UiState &st, const char *device_id);
 bool IsDeviceHidden(const UiState &st, const char *device_id);
 bool HasDeviceKindOverride(const UiState &st, const char *device_id);
-octans_device_kind_t GetDeviceKindOverride(const UiState &st, const char *device_id);
+batterysentinel_device_kind_t GetDeviceKindOverride(const UiState &st, const char *device_id);
 bool HasDeviceStyleOverride(const UiState &st, const char *device_id);
 TrayStyle GetEffectiveDeviceStyle(const UiState &st, const char *device_id);
 bool HasDeviceScaleOverride(const UiState &st, const char *device_id);
 float GetEffectiveDeviceScale(const UiState &st, const char *device_id);
-bool IsDeviceAlertEnabled(const UiState &st, const char *device_id);
-int GetDeviceAlertThreshold(const UiState &st, const char *device_id);
+bool IsAlertEnabled(const UiState &st);
+bool IsFullAlertEnabled(const UiState &st);
+int GetAlertThreshold(const UiState &st);
+int GetNotifyMode(const UiState &st);
 size_t CountActivePinnedDevices(const UiState &st);
 
 /* Shared controller actions called by panel & tray. */
@@ -486,10 +509,12 @@ void ActionTriggerRefresh();
 void ActionTriggerFullScan(const char *taskbar_device = nullptr);
 void ActionTogglePinDevice(const char *device_id);
 void ActionRemoveDevice(const char *device_id);
-void ActionSetDeviceKind(const char *device_id, octans_device_kind_t kind);
+void ActionSetDeviceKind(const char *device_id, batterysentinel_device_kind_t kind);
 void ActionSetDeviceStyle(const char *device_id, int style_or_reset);
 void ActionSetDeviceScale(const char *device_id, float scale_or_reset);
-void ActionSetDeviceAlert(const char *device_id, bool enabled, int threshold);
+void ActionSetAlert(bool enabled, int threshold);
+void ActionSetFullAlert(bool enabled);
+void ActionSetNotifyMode(int mode);
 void ActionShowContextMenu(int screen_x, int screen_y, int clicked_device_index, MenuMode mode);
 void ActionPromptRenameDevice(int device_index);
 void ActionRenameDeviceInline(int device_index, const wchar_t *raw_name);
@@ -507,20 +532,18 @@ void ActionTaskbarRightClick(int screen_x, int screen_y, const char *device_id);
 void ActionTaskbarAvailabilityChanged();
 void ActionSetLanguage(UiLanguage lang);
 void ActionShowAboutDialog();
-void ActionShowFeedbackWindow(HMONITOR monitor);
 using DiagnosticHandler = void (*)(int, const char *, size_t);
-bool RequestDiagnostic(const octans_diag_request_t &req, DiagnosticHandler handler);
+bool RequestDiagnostic(const batterysentinel_diag_request_t &req, DiagnosticHandler handler);
 void DiscardDiagnostic(DiagnosticHandler handler);
 /* Demo-only visual preview hook: pre-fill the feedback draft so the window
  * opens in a chosen finished state. kind: 0 adapt, 1 bug, 2 idea. When
  * sheet_open is set the diagnostic viewer layer is opened too. */
-void FeedbackSeedDraftForDemo(int kind, int diag_done, int sheet_open);
 void ActionRunDemoAction(int action_id);
 void ActionRequestQuit();
 void ActionSetDemoHooks(const DemoMenuHooks *hooks);
 
 /* Helper: choose fallback primary device index when 0 pinned devices are active (-1 if none). */
-int SelectFallbackTrayDeviceIndex(const octans_device_view_t *devices, size_t count);
+int SelectFallbackTrayDeviceIndex(const batterysentinel_device_view_t *devices, size_t count);
 
 constexpr int kPositionScale = 1000000;
 
@@ -550,6 +573,6 @@ inline void FadePopup(HWND hwnd, bool show) {
         ShowWindow(hwnd, show ? SW_SHOW : SW_HIDE);
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_INTERNAL_H */
+#endif /* BATTERYSENTINEL_UI_INTERNAL_H */

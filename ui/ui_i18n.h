@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_I18N_H
-#define OCTANS_UI_I18N_H
+#ifndef BATTERYSENTINEL_UI_I18N_H
+#define BATTERYSENTINEL_UI_I18N_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 enum StrId : uint16_t {
     STR_CONN_BT = 0,
@@ -62,6 +62,7 @@ enum StrId : uint16_t {
     STR_BTN_RENAME,
     STR_BTN_CONFIRM,
     STR_LOW_BAT_ALERT,
+    STR_LOW_BAT_ALERT_DESC,
     STR_DEVICE_ICON,
     STR_KIND_MOUSE,
     STR_KIND_KEYBOARD,
@@ -87,9 +88,9 @@ enum StrId : uint16_t {
     STR_PER_DEVICE,
     STR_TRANSPARENCY,
     STR_DROP_TRAY,
-    STR_ABOUT_OCTANS,
+    STR_ABOUT_BATTERYSENTINEL,
     STR_NEW_VERSION_BADGE,
-    STR_QUIT_OCTANS,
+    STR_QUIT_BATTERYSENTINEL,
 
     STR_SETTINGS_GENERAL,
     STR_THEME_MODE,
@@ -262,6 +263,20 @@ enum StrId : uint16_t {
     STR_FB_RETRY_KEPT,
     STR_AGENT_RESUME,
     STR_SETTINGS_DIAGNOSTICS,
+    /* Low-battery notification channel selection */
+    STR_NOTIFY_MODE,
+    STR_NOTIFY_MODE_TRAY,
+    STR_NOTIFY_MODE_CENTER,
+    STR_NOTIFY_MODE_BOTH,
+    STR_NOTIFY_MODE_DESC,
+    /* Full-charge notification texts and setting */
+    STR_FULL_BAT_TITLE,
+    STR_FULL_BAT_BODY_ONE_FMT,
+    STR_FULL_BAT_TITLE_MULTI,
+    STR_FULL_BAT_DEVS_AND_MORE_FMT,
+    STR_FULL_BAT_DEVS_LOW_END,
+    STR_FULL_ALERT,
+    STR_FULL_ALERT_DESC,
     STR_COUNT
 };
 
@@ -274,6 +289,6 @@ bool ParseLanguageCode(const wchar_t *code, UiLanguage *out_lang);
 
 const wchar_t *Tr(StrId id);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_I18N_H */
+#endif /* BATTERYSENTINEL_UI_I18N_H */

@@ -5,7 +5,7 @@
 #include <string.h>
 #include <wchar.h>
 
-#include "octans_core.h"
+#include "batterysentinel_core.h"
 #include "../engine/device_history.h"
 #include "../engine/family_request.h"
 #include "../engine/broad_scan.h"
@@ -19,7 +19,7 @@ static int checks, failures;
     fprintf(stderr, "FAIL scan:%d %s\n", __LINE__, #expr); ++failures; } } while (0)
 
 /* Two candidate collections of one FA09 and an unrelated wired X23. */
-static octans_hid_info_t devices[] = {
+static batterysentinel_hid_info_t devices[] = {
     {.vid=0x04F3, .pid=0x026E, .usage_page=10, .input_len=32, .interface_num=1,
      .path=L"mouse", .group_key="mouse", .product=L"EWEADN X23 Pro"},
     {.vid=0x3554, .pid=0xFA09, .usage_page=0xFF02, .usage=2, .interface_num=1,
@@ -30,7 +30,7 @@ static octans_hid_info_t devices[] = {
 static int mouse, first, second, cached, paused, partial, topology_changed, enumerations;
 static size_t present = ARRAYSIZE(devices);
 static int g435_level;
-static octans_engine_t *invalidate;
+static batterysentinel_engine_t *invalidate;
 static char keyboard_id[64];
 static char events[64];
 static size_t used, final_count, preview_count;
@@ -41,14 +41,14 @@ static void record(char event) {
     events[used] = 0;
 }
 
-int __wrap_octans_hotplug_changed(octans_hotplug_snapshot_t *prev) {
+int __wrap_batterysentinel_hotplug_changed(batterysentinel_hotplug_snapshot_t *prev) {
     int changed = topology_changed || !prev->initialized;
     prev->initialized = 1;
     topology_changed = 0;
     return changed;
 }
 
-size_t __wrap_octans_hid_enumerate_checked(octans_hid_info_t *out, size_t cap, int *complete) {
+size_t __wrap_batterysentinel_hid_enumerate_checked(batterysentinel_hid_info_t *out, size_t cap, int *complete) {
     ++enumerations;
     *complete = !partial;
     if (cap < ARRAYSIZE(devices)) return 0;
@@ -56,58 +56,58 @@ size_t __wrap_octans_hid_enumerate_checked(octans_hid_info_t *out, size_t cap, i
     return present;
 }
 
-int __wrap_octans_proto_query_iface_ex(const proto_entry_t *p, const octans_hid_info_t *h,
-                                       const octans_hid_info_t *all, size_t n,
-                                       uint32_t timeout, int debug, octans_proto_reading_t *out) {
+int __wrap_batterysentinel_proto_query_iface_ex(const proto_entry_t *p, const batterysentinel_hid_info_t *h,
+                                       const batterysentinel_hid_info_t *all, size_t n,
+                                       uint32_t timeout, int debug, batterysentinel_proto_reading_t *out) {
     (void)n; (void)timeout; (void)debug;
     size_t i = (size_t)(h - all);
     record("MAB"[i]);
     int percent = i == 0 ? mouse : i == 1 ? first : second;
     if (percent == -1) return 0;
-    octans_proto_init_reading_from_entry(p, h, out);
+    batterysentinel_proto_init_reading_from_entry(p, h, out);
     if (percent == -2) {
         out->offline = 1;
         return 1;
     }
     out->valid = 1;
     out->battery_percent = (int8_t)percent;
-    out->power_state = OCTANS_PWR_DISCHARGING;
+    out->power_state = BATTERYSENTINEL_PWR_DISCHARGING;
     out->cached_reading = cached;
     return 1;
 }
 
-size_t __wrap_octans_misiom_poll_all(const octans_merge_state_t *s, octans_proto_reading_t *r, size_t n) {
+size_t __wrap_batterysentinel_misiom_poll_all(const batterysentinel_merge_state_t *s, batterysentinel_proto_reading_t *r, size_t n) {
     (void)s; (void)r; (void)n; return 0;
 }
-size_t __wrap_octans_airpods_poll(octans_proto_reading_t *r, size_t n, uint64_t now) {
+size_t __wrap_batterysentinel_airpods_poll(batterysentinel_proto_reading_t *r, size_t n, uint64_t now) {
     (void)r; (void)n; (void)now; return 0;
 }
-size_t __wrap_octans_xinput_enumerate_except(octans_xinput_battery_t *r, size_t n, unsigned skip) {
+size_t __wrap_batterysentinel_xinput_enumerate_except(batterysentinel_xinput_battery_t *r, size_t n, unsigned skip) {
     (void)r; (void)n; (void)skip; return 0;
 }
-size_t __wrap_octans_bt_enumerate(octans_bt_battery_t *out, size_t n) {
+size_t __wrap_batterysentinel_bt_enumerate(batterysentinel_bt_battery_t *out, size_t n) {
     if (g435_level && n) {
-        out[0] = (octans_bt_battery_t){.name=L"G435 Bluetooth Gaming Headset",
+        out[0] = (batterysentinel_bt_battery_t){.name=L"G435 Bluetooth Gaming Headset",
             .mac="001122334455", .battery_percent=(int8_t)g435_level, .has_audio_service=1,
             .is_connected=1, .has_property=1, .is_handsfree=1, .class_of_device=0x240404};
         return 1;
     }
     record('T');
     if (paused) SetEvent(stop);
-    if (invalidate) octans_engine_invalidate_scan(invalidate);
+    if (invalidate) batterysentinel_engine_invalidate_scan(invalidate);
     return 0;
 }
-size_t __wrap_octans_broad_scan_unknowns(const octans_hid_info_t *h, size_t n, int *hit,
-                                        octans_broad_cache_t *cache, octans_broad_pending_t *path, int debug,
-                                        octans_proto_reading_t *out, size_t cap) {
+size_t __wrap_batterysentinel_broad_scan_unknowns(const batterysentinel_hid_info_t *h, size_t n, int *hit,
+                                        batterysentinel_broad_cache_t *cache, batterysentinel_broad_pending_t *path, int debug,
+                                        batterysentinel_proto_reading_t *out, size_t cap) {
     (void)h; (void)n; (void)hit; (void)cache; (void)path; (void)debug; (void)out; (void)cap;
     record('D');
     return 0;
 }
 
-static void receive(const octans_device_view_t *views, size_t count) {
-    if (count && (views[0].startup_preview == OCTANS_PREVIEW_CLEAR_STARTUP ||
-                  views[0].startup_preview == OCTANS_PREVIEW_CLEAR_ARRIVAL)) {
+static void receive(const batterysentinel_device_view_t *views, size_t count) {
+    if (count && (views[0].startup_preview == BATTERYSENTINEL_PREVIEW_CLEAR_STARTUP ||
+                  views[0].startup_preview == BATTERYSENTINEL_PREVIEW_CLEAR_ARRIVAL)) {
         record('R');
     } else if (count && views[0].startup_preview) {
         record('P');
@@ -123,16 +123,16 @@ static void receive(const octans_device_view_t *views, size_t count) {
 }
 
 static void scan(int manual, const char *expected, size_t total) {
-    octans_config_t cfg = {.ui_notify=receive};
-    octans_engine_t *eng = octans_engine_create(&cfg);
+    batterysentinel_config_t cfg = {.ui_notify=receive};
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
     used = preview_count = final_count = 0;
     events[0] = 0;
-    int rc = manual ? octans_engine_poll(eng, 1) : octans_engine_poll_background(eng, 1);
-    CHECK(rc == (paused ? OCTANS_ERR_IO : OCTANS_OK));
+    int rc = manual ? batterysentinel_engine_poll(eng, 1) : batterysentinel_engine_poll_background(eng, 1);
+    CHECK(rc == (paused ? BATTERYSENTINEL_ERR_IO : BATTERYSENTINEL_OK));
     if (strcmp(events, expected)) fprintf(stderr, "expected %s, got %s\n", expected, events);
     CHECK(!strcmp(events, expected));
-    CHECK(final_count == total && octans_engine_get_devices(eng, NULL, 0) == total);
-    octans_engine_destroy(eng);
+    CHECK(final_count == total && batterysentinel_engine_get_devices(eng, NULL, 0) == total);
+    batterysentinel_engine_destroy(eng);
     ResetEvent(stop);
 }
 
@@ -140,8 +140,8 @@ static void test_dispatch(const wchar_t *ini) {
     mouse = first = -1;
     second = 71;
     scan(0, "MABPTDF", 1); /* Only B replied. */
-    octans_device_history_t history;
-    octans_history_load(&history, ini);
+    batterysentinel_device_history_t history;
+    batterysentinel_history_load(&history, ini);
     /* Pin the RoutesV1 format independently of subsequent table insertions. */
     CHECK(history.entries[0].device == 0x623b83201766ef78ULL);
     CHECK(history.entries[0].route == 0xb0381fb521549d7aULL);
@@ -184,236 +184,236 @@ static void test_dispatch(const wchar_t *ini) {
     scan(0, "MABPTDF", 1);
 
     /* Only the first scan publishes progress, even on a forced hotplug rescan. */
-    octans_config_t cfg = {.ui_notify=receive};
-    octans_engine_t *eng = octans_engine_create(&cfg);
+    batterysentinel_config_t cfg = {.ui_notify=receive};
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
     used = 0;
-    CHECK(octans_engine_poll_background(eng, 1) == OCTANS_OK);
-    CHECK(octans_engine_poll_background(eng, 1) == OCTANS_OK);
+    CHECK(batterysentinel_engine_poll_background(eng, 1) == BATTERYSENTINEL_OK);
+    CHECK(batterysentinel_engine_poll_background(eng, 1) == BATTERYSENTINEL_OK);
     CHECK(!strcmp(events, "BPMTDFBMTDF"));
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
 }
 
 static void test_discovery(const wchar_t *ini) {
-    octans_config_t cfg = {.ui_notify=receive};
+    batterysentinel_config_t cfg = {.ui_notify=receive};
     mouse = 65;
     first = -1;
     second = 52;
     present = 1;
     CHECK(WritePrivateProfileStringW(L"DevicePoll", L"dev:04f3:eweadnx23pro", L"300", ini));
-    octans_engine_t *eng = octans_engine_create(&cfg);
-    CHECK(octans_engine_reload_intervals(eng, GetTickCount64()));
-    CHECK(!octans_engine_poll_background(eng, 1));
-    uint64_t due = octans_engine_next_poll(eng, GetTickCount64()+300000);
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
+    CHECK(batterysentinel_engine_reload_intervals(eng, GetTickCount64()));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
+    uint64_t due = batterysentinel_engine_next_poll(eng, GetTickCount64()+300000);
     CHECK(due <= GetTickCount64()+15000);
     int old = enumerations;
     used = 0;
-    CHECK(!octans_engine_discover(eng, 1));
+    CHECK(!batterysentinel_engine_discover(eng, 1));
     CHECK(!used && old == enumerations);
     present = 3;
     topology_changed = 1;
-    CHECK(!octans_engine_discover(eng, 1));
+    CHECK(!batterysentinel_engine_discover(eng, 1));
     CHECK(!strcmp(events, "BTDF"));
-    CHECK(final_count == 2 && octans_engine_next_poll(eng, 0) == due);
+    CHECK(final_count == 2 && batterysentinel_engine_next_poll(eng, 0) == due);
     used = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     CHECK(!strcmp(events, "TDF"));
     partial = 1;
     present = 1;
-    CHECK(!octans_engine_discover(eng, 0));
-    octans_device_view_t v[2];
-    CHECK(octans_engine_get_devices(eng, v, 2) == 2);
-    CHECK(v[0].power_state != OCTANS_PWR_SLEEPING && v[1].power_state != OCTANS_PWR_SLEEPING);
+    CHECK(!batterysentinel_engine_discover(eng, 0));
+    batterysentinel_device_view_t v[2];
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 2);
+    CHECK(v[0].power_state != BATTERYSENTINEL_PWR_SLEEPING && v[1].power_state != BATTERYSENTINEL_PWR_SLEEPING);
     partial = 0;
     present = 3;
-    CHECK(!octans_engine_discover(eng, 1));
-    octans_engine_destroy(eng);
+    CHECK(!batterysentinel_engine_discover(eng, 1));
+    batterysentinel_engine_destroy(eng);
     CHECK(WritePrivateProfileStringW(L"DevicePoll", NULL, NULL, ini));
 
-    eng = octans_engine_create(&cfg);
+    eng = batterysentinel_engine_create(&cfg);
     invalidate = eng;
     used = 0;
-    CHECK(octans_engine_poll_background(eng, 1) == OCTANS_ERR_IO);
-    CHECK(events[used-1] == 'R' && !octans_engine_get_devices(eng, NULL, 0));
+    CHECK(batterysentinel_engine_poll_background(eng, 1) == BATTERYSENTINEL_ERR_IO);
+    CHECK(events[used-1] == 'R' && !batterysentinel_engine_get_devices(eng, NULL, 0));
     invalidate = NULL;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     CHECK(final_count == 2);
     first = 46;
     second = -1;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     used = 0;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     CHECK(!strcmp(events, "MBATDF"));
     used = 0;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     CHECK(!strcmp(events, "MATDF"));
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
 }
 
 static void test_routes(void) {
-    octans_device_history_t history = {0};
-    const octans_hid_info_t *h = devices+2;
+    batterysentinel_device_history_t history = {0};
+    const batterysentinel_hid_info_t *h = devices+2;
     proto_entry_t table[] = {
-        OCTANS_PROTO("New", "New", 0x3554, 0xFA09, 0xFF04, 0, -1, OCTANS_DEV_KEYBOARD,
-                     OCTANS_CONN_DONGLE_24G, FAM_KEYBOARD, VAR_KB_MCHOSE_BY, TX_OUTPUT_INTR,
+        BATTERYSENTINEL_PROTO("New", "New", 0x3554, 0xFA09, 0xFF04, 0, -1, BATTERYSENTINEL_DEV_KEYBOARD,
+                     BATTERYSENTINEL_CONN_DONGLE_24G, FAM_KEYBOARD, VAR_KB_MCHOSE_BY, TX_OUTPUT_INTR,
                      0x13, 20, 0x4A, CURVE_NONE, 0),
-        OCTANS_PROTO("Old", "Old", 0x3554, 0xFA09, 0xFF04, 0, -1, OCTANS_DEV_KEYBOARD,
-                     OCTANS_CONN_DONGLE_24G, FAM_KEYBOARD, VAR_KB_MCHOSE_BY, TX_OUTPUT_INTR,
+        BATTERYSENTINEL_PROTO("Old", "Old", 0x3554, 0xFA09, 0xFF04, 0, -1, BATTERYSENTINEL_DEV_KEYBOARD,
+                     BATTERYSENTINEL_CONN_DONGLE_24G, FAM_KEYBOARD, VAR_KB_MCHOSE_BY, TX_OUTPUT_INTR,
                      0x13, 20, 0x4A, CURVE_NONE, PROTO_F_DRAIN_FIRST)
     };
-    CHECK(octans_history_learn(&history, h, 1, 0, table+1, 0));
-    CHECK(!octans_history_learn(&history, h, 1, 0, table+1, 0));
-    CHECK(octans_history_preferred(&history, h, 1, 0, table+1, 1) == 1);
-    CHECK(octans_history_preferred(&history, h, 1, 0, table, 2) == 2);
-    CHECK(!octans_history_preferred(&history, h, 1, 0, table, 1));
+    CHECK(batterysentinel_history_learn(&history, h, 1, 0, table+1, 0));
+    CHECK(!batterysentinel_history_learn(&history, h, 1, 0, table+1, 0));
+    CHECK(batterysentinel_history_preferred(&history, h, 1, 0, table+1, 1) == 1);
+    CHECK(batterysentinel_history_preferred(&history, h, 1, 0, table, 2) == 2);
+    CHECK(!batterysentinel_history_preferred(&history, h, 1, 0, table, 1));
     /* A listener or stop-on-timeout implementation promoted above an
      * ordinary candidate could suppress it entirely on silence. */
     proto_entry_t terminal = table[1];
     terminal.tx = TX_LISTEN;
-    octans_device_history_t passive = {0};
-    CHECK(octans_history_learn(&passive, h, 1, 0, &terminal, 0));
+    batterysentinel_device_history_t passive = {0};
+    CHECK(batterysentinel_history_learn(&passive, h, 1, 0, &terminal, 0));
     proto_entry_t overlapping[] = {table[0], terminal};
-    CHECK(!octans_history_preferred(&passive, h, 1, 0, overlapping, 2));
+    CHECK(!batterysentinel_history_preferred(&passive, h, 1, 0, overlapping, 2));
     table[0].tx = TX_LISTEN;
-    CHECK(!octans_history_preferred(&history, h, 1, 0, table, 2));
+    CHECK(!batterysentinel_history_preferred(&history, h, 1, 0, table, 2));
     table[0].tx = TX_FEATURE;
-    CHECK(!octans_history_preferred(&history, h, 1, 0, table, 2));
-    octans_hid_info_t other = *h;
+    CHECK(!batterysentinel_history_preferred(&history, h, 1, 0, table, 2));
+    batterysentinel_hid_info_t other = *h;
     wcscpy(other.path, L"second-unit");
-    CHECK(!octans_history_preferred(&history, &other, 1, 0, table+1, 1));
+    CHECK(!batterysentinel_history_preferred(&history, &other, 1, 0, table+1, 1));
     other = *h;
     other.open_error = 5;
-    CHECK(!octans_history_learn(&history, &other, 1, 0, table, 0));
+    CHECK(!batterysentinel_history_learn(&history, &other, 1, 0, table, 0));
     other = *h;
     other.input_len++;
-    CHECK(!octans_history_preferred(&history, &other, 1, 0, table+1, 1));
-    octans_hid_info_t reversed[] = {devices[2], devices[1]};
-    CHECK(octans_history_learn(&history, devices, 3, 2, table+1, 0));
-    CHECK(octans_history_preferred(&history, reversed, 2, 0, table+1, 1) == 1);
+    CHECK(!batterysentinel_history_preferred(&history, &other, 1, 0, table+1, 1));
+    batterysentinel_hid_info_t reversed[] = {devices[2], devices[1]};
+    CHECK(batterysentinel_history_learn(&history, devices, 3, 2, table+1, 0));
+    CHECK(batterysentinel_history_preferred(&history, reversed, 2, 0, table+1, 1) == 1);
     other = *h;
     wcscpy(other.serial, L"ZAPJ9238T");
     other.unique_usb_id = 1;
-    CHECK(octans_history_learn(&history, &other, 1, 0, table+1, 123));
+    CHECK(batterysentinel_history_learn(&history, &other, 1, 0, table+1, 123));
     wcscpy(other.path, L"moved");
     strcpy(other.group_key, "another-port");
-    CHECK(octans_history_preferred(&history, &other, 1, 0, table+1, 1) == 1);
-    CHECK(octans_history_lookup(&history, &other, 1, 0) == 123);
-    octans_hid_info_t duplicate[2] = {other, other};
+    CHECK(batterysentinel_history_preferred(&history, &other, 1, 0, table+1, 1) == 1);
+    CHECK(batterysentinel_history_lookup(&history, &other, 1, 0) == 123);
+    batterysentinel_hid_info_t duplicate[2] = {other, other};
     strcpy(duplicate[1].group_key, "second-device");
-    CHECK(!octans_history_preferred(&history, duplicate, 2, 0, table+1, 1));
+    CHECK(!batterysentinel_history_preferred(&history, duplicate, 2, 0, table+1, 1));
     other.version++;
-    CHECK(!octans_history_preferred(&history, &other, 1, 0, table+1, 1));
+    CHECK(!batterysentinel_history_preferred(&history, &other, 1, 0, table+1, 1));
     other.version--;
     other.unique_usb_id = 0;
-    CHECK(!octans_history_preferred(&history, &other, 1, 0, table+1, 1));
+    CHECK(!batterysentinel_history_preferred(&history, &other, 1, 0, table+1, 1));
 
     /* A failed or cached round breaks the substitution streak. */
-    CHECK(!octans_history_learn(&history, h, 1, 0, table, 0));
-    CHECK(!octans_history_learn(&history, h, 1, 0, NULL, 0));
-    CHECK(!octans_history_learn(&history, h, 1, 0, table, 0));
-    CHECK(octans_history_learn(&history, h, 1, 0, table, 0));
-    CHECK(octans_history_preferred(&history, h, 1, 0, table, 2) == 1);
+    CHECK(!batterysentinel_history_learn(&history, h, 1, 0, table, 0));
+    CHECK(!batterysentinel_history_learn(&history, h, 1, 0, NULL, 0));
+    CHECK(!batterysentinel_history_learn(&history, h, 1, 0, table, 0));
+    CHECK(batterysentinel_history_learn(&history, h, 1, 0, table, 0));
+    CHECK(batterysentinel_history_preferred(&history, h, 1, 0, table, 2) == 1);
 
     /* Fill all slots. Retain the oldest if still attached, evict an absent one. */
     memset(&history, 0, sizeof(history));
     other = *h;
     for (int i = 0; i < 64; ++i) {
         other.version = (uint16_t)i;
-        CHECK(octans_history_learn(&history, &other, 1, 0, table+1, 10+i));
+        CHECK(batterysentinel_history_learn(&history, &other, 1, 0, table+1, 10+i));
     }
-    CHECK(!octans_history_learn(&history, devices, 3, 0, table, 0));
-    octans_history_begin(&history, h, 1);
-    CHECK(octans_history_learn(&history, devices, 3, 0, table, 0));
-    CHECK(octans_history_lookup(&history, h, 1, 0) == 10);
+    CHECK(!batterysentinel_history_learn(&history, devices, 3, 0, table, 0));
+    batterysentinel_history_begin(&history, h, 1);
+    CHECK(batterysentinel_history_learn(&history, devices, 3, 0, table, 0));
+    CHECK(batterysentinel_history_lookup(&history, h, 1, 0) == 10);
     other.version = 1;
-    CHECK(!octans_history_lookup(&history, &other, 1, 0));
-    octans_proto_reading_t r = {.valid=1, .battery_percent=0};
-    CHECK(octans_reading_is_live(&r));
+    CHECK(!batterysentinel_history_lookup(&history, &other, 1, 0));
+    batterysentinel_proto_reading_t r = {.valid=1, .battery_percent=0};
+    CHECK(batterysentinel_reading_is_live(&r));
     r.offline = 1;
-    CHECK(!octans_reading_is_live(&r));
+    CHECK(!batterysentinel_reading_is_live(&r));
     r.offline = 0;
     r.asleep = 1;
-    CHECK(!octans_reading_is_live(&r));
+    CHECK(!batterysentinel_reading_is_live(&r));
     r.asleep = 0;
     r.battery_percent = -1;
-    CHECK(!octans_reading_is_live(&r));
+    CHECK(!batterysentinel_reading_is_live(&r));
 }
 
 static void test_late_device(void) {
-    octans_config_t cfg = {.ui_notify=receive};
-    octans_engine_t *eng = octans_engine_create(&cfg);
+    batterysentinel_config_t cfg = {.ui_notify=receive};
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
     mouse = -1;
     first = 45;
     second = 70;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     CHECK(final_count == 1);
     used = 0;
     mouse = 64;
-    CHECK(!octans_engine_discover(eng, 1));
+    CHECK(!batterysentinel_engine_discover(eng, 1));
     CHECK(!strcmp(events, "MTDF") && final_count == 2);
     used = 0;
-    CHECK(!octans_engine_discover(eng, 1));
+    CHECK(!batterysentinel_engine_discover(eng, 1));
     CHECK(!used);
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
 
     /* A second identical mouse plugged in mid-interval must not be
      * discarded as a duplicate of the sleeping/deferred first slot. */
-    octans_hid_info_t saved = devices[1];
+    batterysentinel_hid_info_t saved = devices[1];
     present = 1;
-    eng = octans_engine_create(&cfg);
-    CHECK(!octans_engine_poll_background(eng, 1));
+    eng = batterysentinel_engine_create(&cfg);
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     devices[1] = devices[0];
     strcpy(devices[1].group_key, "second-mouse");
     wcscpy(devices[1].path, L"another-mouse");
     present = 2;
     used = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     CHECK(!strcmp(events, "ATDF"));
-    octans_device_view_t v[2];
-    CHECK(octans_engine_get_devices(eng, v, 2) == 2);
+    batterysentinel_device_view_t v[2];
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 2);
     CHECK(strcmp(v[0].id, v[1].id) && v[0].battery_percent + v[1].battery_percent == 109);
-    CHECK(!octans_engine_poll(eng, 1) && final_count == 2);
-    octans_engine_destroy(eng);
+    CHECK(!batterysentinel_engine_poll(eng, 1) && final_count == 2);
+    batterysentinel_engine_destroy(eng);
     /* A partial snapshot must not associate the second unit with the
      * first one's alias or pinned ID while the other reading is pending. */
-    octans_engine_t *both = octans_engine_create(&cfg);
+    batterysentinel_engine_t *both = batterysentinel_engine_create(&cfg);
     used = preview_count = 0;
-    CHECK(!octans_engine_poll_background(both, 1));
+    CHECK(!batterysentinel_engine_poll_background(both, 1));
     CHECK(final_count == 2 && preview_count != 1);
-    octans_engine_destroy(both);
+    batterysentinel_engine_destroy(both);
     devices[1] = saved;
     present = 3;
 }
 
 static void test_reconnect(const wchar_t *ini) {
-    octans_config_t cfg = {.ui_notify=receive};
+    batterysentinel_config_t cfg = {.ui_notify=receive};
     const wchar_t *id = L"dev:04f3:eweadnx23pro";
     CHECK(WritePrivateProfileStringW(L"DevicePoll", id, L"300", ini));
     present = 1;
     mouse = 61;
-    octans_engine_t *eng = octans_engine_create(&cfg);
-    CHECK(octans_engine_reload_intervals(eng, GetTickCount64()));
-    CHECK(!octans_engine_poll_background(eng, 1));
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
+    CHECK(batterysentinel_engine_reload_intervals(eng, GetTickCount64()));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     present = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     present = 1;
     mouse = 83;
     used = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     CHECK(!strcmp(events, "MTDF"));
-    octans_device_view_t v[2];
-    CHECK(octans_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 83 &&
-          v[0].power_state == OCTANS_PWR_DISCHARGING);
+    batterysentinel_device_view_t v[2];
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 83 &&
+          v[0].power_state == BATTERYSENTINEL_PWR_DISCHARGING);
 
     /* Remove + reinsert within the debounce window, no net path change. */
     mouse = 84;
     used = 0;
-    octans_engine_note_arrival(eng, L"MOUSE");
-    octans_engine_note_arrival(eng, L"mouse");
-    CHECK(!octans_engine_discover(eng, 0));
+    batterysentinel_engine_note_arrival(eng, L"MOUSE");
+    batterysentinel_engine_note_arrival(eng, L"mouse");
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     CHECK(!strcmp(events, "MTDF"));
-    CHECK(octans_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 84);
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 84);
     used = 0;
-    CHECK(!octans_engine_discover(eng, 0) && !strcmp(events, "TDF"));
+    CHECK(!batterysentinel_engine_discover(eng, 0) && !strcmp(events, "TDF"));
 
     /* A newly attached interface may be listed before Windows permits
      * querying its capabilities. Its path need not change when it is ready. */
@@ -421,32 +421,32 @@ static void test_reconnect(const wchar_t *ini) {
     first = second = -1;
     devices[1].open_error = ERROR_ACCESS_DENIED;
     devices[1].usage_page = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     devices[1].open_error = 0;
     devices[1].usage_page = 0xFF02;
     first = 77;
     used = 0;
-    CHECK(!octans_engine_poll_background(eng, 0));
+    CHECK(!batterysentinel_engine_poll_background(eng, 0));
     CHECK(strchr(events, 'A') && !strchr(events, 'M') && final_count == 2);
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
     CHECK(WritePrivateProfileStringW(L"DevicePoll", id, NULL, ini));
 
     /* An unrelated device change during startup must not cancel the one
      * pending recheck for a remembered, temporarily silent receiver. */
-    eng = octans_engine_create(&cfg);
+    eng = batterysentinel_engine_create(&cfg);
     mouse = -1;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     CHECK(final_count == 1);
     mouse = 49;
     used = 0;
-    CHECK(!octans_engine_discover(eng, 0));
-    CHECK(!octans_engine_discover(eng, 1));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 1));
     CHECK(strchr(events, 'M') && final_count == 2);
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
 }
 
 static void test_auto(const wchar_t *dir) {
-    octans_hid_info_t h[2] = {
+    batterysentinel_hid_info_t h[2] = {
         {.vid=0x7777, .pid=0x1111, .usage_page=0xff02, .usage=2, .input_len=17, .output_len=17,
          .path=L"port1", .group_key="group1", .interface_num=2, .product=L"Test Mouse"}
     };
@@ -455,28 +455,28 @@ static void test_auto(const wchar_t *dir) {
     strcpy(h[1].group_key, "group2");
     wchar_t path[MAX_PATH];
     swprintf(path, MAX_PATH, L"%ls\\devices.ini", dir);
-    octans_user_rule_t rules[4];
-    octans_broad_pending_t pending = {.count=2, .hits={
-        {0, OCTANS_DEV_MOUSE, VAR_COMPX_A_OUTPUT}, {1, OCTANS_DEV_MOUSE, VAR_COMPX_A_OUTPUT}}};
-    CHECK(octans_broad_save(path, h, &pending, 2));
-    CHECK(octans_user_rules_load_file(path, rules, 4) == 2);
+    batterysentinel_user_rule_t rules[4];
+    batterysentinel_broad_pending_t pending = {.count=2, .hits={
+        {0, BATTERYSENTINEL_DEV_MOUSE, VAR_COMPX_A_OUTPUT}, {1, BATTERYSENTINEL_DEV_MOUSE, VAR_COMPX_A_OUTPUT}}};
+    CHECK(batterysentinel_broad_save(path, h, &pending, 2));
+    CHECK(batterysentinel_user_rules_load_file(path, rules, 4) == 2);
     CHECK(strcmp(rules[0].section, rules[1].section));
-    CHECK(octans_broad_rule_allowed(rules, h, 2, 0));
-    CHECK(!octans_broad_rule_allowed(rules, h, 2, 1));
+    CHECK(batterysentinel_broad_rule_allowed(rules, h, 2, 0));
+    CHECK(!batterysentinel_broad_rule_allowed(rules, h, 2, 1));
     h[0].input_len++;
-    CHECK(!octans_broad_rule_allowed(rules, h, 2, 0));
+    CHECK(!batterysentinel_broad_rule_allowed(rules, h, 2, 0));
     h[0].input_len--;
     wchar_t section[64];
     MultiByteToWideChar(CP_UTF8, 0, rules[0].section, -1, section, 64);
     CHECK(WritePrivateProfileStringW(section, L"auto", L"0", path));
-    CHECK(!octans_broad_save(path, h, &pending, 2));
+    CHECK(!batterysentinel_broad_save(path, h, &pending, 2));
     CHECK(!GetPrivateProfileIntW(section, L"auto", 1, path));
     strcpy(rules[0].section, "Auto_7777_1111");
-    CHECK(!octans_broad_rule_allowed(rules, h, 2, 0));
-    CHECK(octans_broad_rule_allowed(rules, h, 1, 0));
+    CHECK(!batterysentinel_broad_rule_allowed(rules, h, 2, 0));
+    CHECK(batterysentinel_broad_rule_allowed(rules, h, 1, 0));
     h[0].is_system_exclusive = 1;
-    CHECK(!octans_broad_rule_allowed(rules, h, 1, 0));
-    CHECK(octans_user_rules_parse_text(L"[auto]\nvid=7777\nproto=compx_a\nauto=1\n"
+    CHECK(!batterysentinel_broad_rule_allowed(rules, h, 1, 0));
+    CHECK(batterysentinel_user_rules_parse_text(L"[auto]\nvid=7777\nproto=compx_a\nauto=1\n"
                                        L"[user]\nvid=7777\nproto=compx_b\n", rules, 1) == 1);
     CHECK(!strcmp(rules[0].section, "user"));
     DeleteFileW(path);
@@ -485,10 +485,10 @@ static void test_auto(const wchar_t *dir) {
 static void test_a7_dock(void) {
     /* Reproduce the ordering in the 3837:1018 capture: the dock enumerates
      * first, then a non-battery collection, then the actual receiver. */
-    devices[0] = (octans_hid_info_t){.vid=0x3837, .pid=0x1012, .usage_page=0xFF00, .usage=1,
+    devices[0] = (batterysentinel_hid_info_t){.vid=0x3837, .pid=0x1012, .usage_page=0xFF00, .usage=1,
         .input_len=65, .output_len=65, .interface_num=-1, .product=L"MCHOSE MagDock",
         .path=L"dock", .group_key="dock"};
-    devices[1] = (octans_hid_info_t){.vid=0x3837, .pid=0x1018, .version=6,
+    devices[1] = (batterysentinel_hid_info_t){.vid=0x3837, .pid=0x1018, .version=6,
         .usage_page=0xFF0B, .usage=0xC4, .input_len=61, .output_len=61, .feature_len=61,
         .interface_num=2, .product=L"MCHOSE A7 V3 Ultra+", .path=L"aux", .group_key="a7"};
     devices[2] = devices[1];
@@ -500,49 +500,49 @@ static void test_a7_dock(void) {
     mouse = first = -1;
     second = 39;
     scan(0, "BPTDF", 1);
-    octans_config_t cfg = {.ui_notify=receive};
-    octans_engine_t *eng = octans_engine_create(&cfg);
+    batterysentinel_config_t cfg = {.ui_notify=receive};
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
     present = 0;
-    CHECK(!octans_engine_poll_background(eng, 1));
+    CHECK(!batterysentinel_engine_poll_background(eng, 1));
     present = 3;
     used = preview_count = 0;
     invalidate = eng;
-    CHECK(octans_engine_discover(eng, 0) == OCTANS_ERR_IO);
+    CHECK(batterysentinel_engine_discover(eng, 0) == BATTERYSENTINEL_ERR_IO);
     invalidate = NULL;
-    CHECK(!strcmp(events, "BPTR") && !octans_engine_get_devices(eng, NULL, 0));
+    CHECK(!strcmp(events, "BPTR") && !batterysentinel_engine_get_devices(eng, NULL, 0));
     used = preview_count = 0;
-    CHECK(!octans_engine_discover(eng, 0));
+    CHECK(!batterysentinel_engine_discover(eng, 0));
     CHECK(!strcmp(events, "BPTDF") && preview_count == 1);
-    octans_device_view_t v[2];
-    CHECK(octans_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 39);
+    batterysentinel_device_view_t v[2];
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 39);
     used = 0;
     second = 42;
     invalidate = eng;
-    octans_engine_note_arrival(eng, L"battery");
-    CHECK(octans_engine_discover(eng, 0) == OCTANS_ERR_IO);
+    batterysentinel_engine_note_arrival(eng, L"battery");
+    CHECK(batterysentinel_engine_discover(eng, 0) == BATTERYSENTINEL_ERR_IO);
     invalidate = NULL;
     CHECK(!strcmp(events, "BPTP"));
-    CHECK(octans_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 39);
-    octans_engine_destroy(eng);
+    CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 1 && v[0].battery_percent == 39);
+    batterysentinel_engine_destroy(eng);
 }
 
 static void test_g435(void) {
-    CHECK(octans_proto_skip_generic(0x046D, 0x0ACB));
-    CHECK(!octans_proto_skip_generic(0x046D, 0x0ADF));
-    octans_config_t cfg = {.ui_notify=receive};
-    octans_engine_t *eng = octans_engine_create(&cfg);
+    CHECK(batterysentinel_proto_skip_generic(0x046D, 0x0ACB));
+    CHECK(!batterysentinel_proto_skip_generic(0x046D, 0x0ADF));
+    batterysentinel_config_t cfg = {.ui_notify=receive};
+    batterysentinel_engine_t *eng = batterysentinel_engine_create(&cfg);
     present = 0;
     const int levels[] = {60, 60, 80, 80};
     for (size_t i = 0; i < ARRAYSIZE(levels); ++i) {
         g435_level = levels[i];
-        CHECK(octans_engine_poll(eng, 1) == OCTANS_OK);
-        octans_device_view_t v[2] = {0};
-        CHECK(octans_engine_get_devices(eng, v, 2) == 1);
-        CHECK(v[0].conn == OCTANS_CONN_BLUETOOTH && v[0].kind == OCTANS_DEV_HEADSET);
-        CHECK(v[0].battery_percent == g435_level && v[0].power_state != OCTANS_PWR_CHARGING);
+        CHECK(batterysentinel_engine_poll(eng, 1) == BATTERYSENTINEL_OK);
+        batterysentinel_device_view_t v[2] = {0};
+        CHECK(batterysentinel_engine_get_devices(eng, v, 2) == 1);
+        CHECK(v[0].conn == BATTERYSENTINEL_CONN_BLUETOOTH && v[0].kind == BATTERYSENTINEL_DEV_HEADSET);
+        CHECK(v[0].battery_percent == g435_level && v[0].power_state != BATTERYSENTINEL_PWR_CHARGING);
     }
     g435_level = 0;
-    octans_engine_destroy(eng);
+    batterysentinel_engine_destroy(eng);
 }
 
 int main(void) {
@@ -551,11 +551,11 @@ int main(void) {
     if (!len || len > MAX_PATH-64 || !GetTempFileNameW(tmp, L"oct", 0, root) ||
         !DeleteFileW(root) || !CreateDirectoryW(root, NULL) ||
         !SetEnvironmentVariableW(L"APPDATA", root)) return 2;
-    swprintf(dir, MAX_PATH, L"%ls\\Octans", root);
+    swprintf(dir, MAX_PATH, L"%ls\\BatterySentinel", root);
     swprintf(ini, MAX_PATH, L"%ls\\config.ini", dir);
     stop = CreateEventW(NULL, TRUE, FALSE, NULL);
     if (!stop) return 2;
-    octans_hid_set_stop_event(stop);
+    batterysentinel_hid_set_stop_event(stop);
     test_routes();
     test_dispatch(ini);
     test_discovery(ini);
@@ -564,7 +564,7 @@ int main(void) {
     test_auto(dir);
     test_g435();
     test_a7_dock();
-    octans_hid_set_stop_event(NULL);
+    batterysentinel_hid_set_stop_event(NULL);
     CloseHandle(stop);
     DeleteFileW(ini);
     RemoveDirectoryW(dir);

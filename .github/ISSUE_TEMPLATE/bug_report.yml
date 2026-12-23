@@ -6,15 +6,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        如果你遇到的是外设识别、电量或充电状态问题，请选择[新设备适配](https://github.com/s0ng1v/Octans/issues/new?template=device_request.yml)，那里有官方驱动核对和设备诊断的步骤。
+        如果你遇到的是外设识别、电量或充电状态问题，请选择[新设备适配](https://github.com/s0ng1v/BatterySentinel/issues/new?template=device_request.yml)，那里有官方驱动核对和设备诊断的步骤。
 
-        For peripheral detection, battery level, or charging status issues, choose [Device Support](https://github.com/s0ng1v/Octans/issues/new?template=device_request.yml) for instructions on checking the official software and running diagnostics.
+        For peripheral detection, battery level, or charging status issues, choose [Device Support](https://github.com/s0ng1v/BatterySentinel/issues/new?template=device_request.yml) for instructions on checking the official software and running diagnostics.
 
   - type: input
     id: env
     attributes:
       label: 软件与系统版本 / Version & OS
-      placeholder: 例如 / e.g. Octans v1.2.9, Windows 11 24H2
+      placeholder: 例如 / e.g. BatterySentinel v1.2.9, Windows 11 24H2
     validations:
       required: true
 
@@ -39,10 +39,10 @@ body:
     attributes:
       label: 设备诊断（必填） / Device Diagnostics (Required)
       description: |
-        从 Octans 工单页面跳转后，请按 **Ctrl+V** 粘贴报告。报告较长时，请将保存的完整 .txt 文件拖到这里作为附件。
-        手动诊断请在 Windows 开始菜单搜索「设备诊断」，打开 **Octans 设备诊断 (Diagnostics)**。选择目标设备，按提示完成操作，检查后复制全文或另存为文件。旧版若打开记事本，请全选并复制。
+        从 BatterySentinel 工单页面跳转后，请按 **Ctrl+V** 粘贴报告。报告较长时，请将保存的完整 .txt 文件拖到这里作为附件。
+        手动诊断请在 Windows 开始菜单搜索「设备诊断」，打开 **BatterySentinel 设备诊断 (Diagnostics)**。选择目标设备，按提示完成操作，检查后复制全文或另存为文件。旧版若打开记事本，请全选并复制。
 
-        Paste the report copied by Octans with **Ctrl+V**, or drag the full .txt file here for a large report.
-        To collect it manually, search the Windows Start menu for **设备诊断**, open **Octans 设备诊断 (Diagnostics)**, select your device and follow the prompts. Review and copy or save the report. For older versions, copy all text from Notepad.
+        Paste the report copied by BatterySentinel with **Ctrl+V**, or drag the full .txt file here for a large report.
+        To collect it manually, search the Windows Start menu for **设备诊断**, open **BatterySentinel 设备诊断 (Diagnostics)**, select your device and follow the prompts. Review and copy or save the report. For older versions, copy all text from Notepad.
     validations:
       required: true

@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_FEEDBACK_SEND_H
-#define OCTANS_UI_FEEDBACK_SEND_H
+#ifndef BATTERYSENTINEL_UI_FEEDBACK_SEND_H
+#define BATTERYSENTINEL_UI_FEEDBACK_SEND_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 /* Feedback window -> sender worker result message. LPARAM is FbSendResult*. */
 static constexpr UINT WM_FB_SEND_DONE = WM_APP + 41;
@@ -39,7 +39,7 @@ struct FbSendResult {
 /* True when the compiled build has a webhook credential (or demo dry-run is on). */
 bool FeedbackDirectAvailable();
 
-/* Demo/debug hook: show the direct route and write payloads under %TEMP%\Octans. */
+/* Demo/debug hook: show the direct route and write payloads under %TEMP%\BatterySentinel. */
 void FeedbackSetDryRun(bool enabled);
 
 void FeedbackBuildTicket(char out[16]);
@@ -55,6 +55,6 @@ bool FeedbackOpenGithub(const char *url);
 bool FeedbackCopyUtf8(HWND hwnd, const char *utf8);
 bool FeedbackCopyText(HWND hwnd, const wchar_t *text);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_FEEDBACK_SEND_H */
+#endif /* BATTERYSENTINEL_UI_FEEDBACK_SEND_H */

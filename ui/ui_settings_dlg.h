@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_SETTINGS_DLG_H
-#define OCTANS_UI_SETTINGS_DLG_H
+#ifndef BATTERYSENTINEL_UI_SETTINGS_DLG_H
+#define BATTERYSENTINEL_UI_SETTINGS_DLG_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 // Shared by the device menu and global settings.
 struct ThemeSelector {
@@ -23,6 +23,6 @@ bool ShowSettingsDialog(HWND owner, const char *device_id = nullptr);
 
 void ShowPendingSettingsPage();
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_SETTINGS_DLG_H */
+#endif /* BATTERYSENTINEL_UI_SETTINGS_DLG_H */

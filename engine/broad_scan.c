@@ -18,26 +18,26 @@ static uint64_t hash_group_key(const char *s) {
     return h;
 }
 
-static int cache_contains(const octans_broad_cache_t *c, uint64_t h) {
+static int cache_contains(const batterysentinel_broad_cache_t *c, uint64_t h) {
     if (!c) return 0;
-    for (size_t i = 0; i < c->count && i < OCTANS_BROAD_CACHE_CAP; ++i) {
+    for (size_t i = 0; i < c->count && i < BATTERYSENTINEL_BROAD_CACHE_CAP; ++i) {
         if (c->group_hashes[i] == h) return 1;
     }
     return 0;
 }
 
-static void cache_insert(octans_broad_cache_t *c, uint64_t h) {
+static void cache_insert(batterysentinel_broad_cache_t *c, uint64_t h) {
     if (!c || cache_contains(c, h)) return;
-    if (c->count < OCTANS_BROAD_CACHE_CAP) {
+    if (c->count < BATTERYSENTINEL_BROAD_CACHE_CAP) {
         c->group_hashes[c->count++] = h;
     } else {
         memmove(&c->group_hashes[0], &c->group_hashes[1],
-                (OCTANS_BROAD_CACHE_CAP - 1u) * sizeof(uint64_t));
-        c->group_hashes[OCTANS_BROAD_CACHE_CAP - 1u] = h;
+                (BATTERYSENTINEL_BROAD_CACHE_CAP - 1u) * sizeof(uint64_t));
+        c->group_hashes[BATTERYSENTINEL_BROAD_CACHE_CAP - 1u] = h;
     }
 }
 
-void octans_broad_cache_forget(octans_broad_cache_t *c, const char *group) {
+void batterysentinel_broad_cache_forget(batterysentinel_broad_cache_t *c, const char *group) {
     uint64_t key = hash_group_key(group);
     for (size_t i = 0; i < c->count; ++i) {
         if (c->group_hashes[i] != key) continue;
@@ -46,38 +46,38 @@ void octans_broad_cache_forget(octans_broad_cache_t *c, const char *group) {
     }
 }
 
-void octans_broad_cache_clear(octans_broad_cache_t *c) {
+void batterysentinel_broad_cache_clear(batterysentinel_broad_cache_t *c) {
     if (c) memset(c, 0, sizeof(*c));
 }
 
-const char *octans_kind_to_ini_str(octans_device_kind_t k) {
+const char *batterysentinel_kind_to_ini_str(batterysentinel_device_kind_t k) {
     switch (k) {
-    case OCTANS_DEV_MOUSE:    return "mouse";
-    case OCTANS_DEV_KEYBOARD: return "keyboard";
-    case OCTANS_DEV_HEADSET:  return "headset";
-    case OCTANS_DEV_EARBUDS:  return "earbuds";
-    case OCTANS_DEV_GAMEPAD:  return "gamepad";
-    case OCTANS_DEV_STYLUS:   return "stylus";
-    case OCTANS_DEV_SPEAKER:  return "speaker";
+    case BATTERYSENTINEL_DEV_MOUSE:    return "mouse";
+    case BATTERYSENTINEL_DEV_KEYBOARD: return "keyboard";
+    case BATTERYSENTINEL_DEV_HEADSET:  return "headset";
+    case BATTERYSENTINEL_DEV_EARBUDS:  return "earbuds";
+    case BATTERYSENTINEL_DEV_GAMEPAD:  return "gamepad";
+    case BATTERYSENTINEL_DEV_STYLUS:   return "stylus";
+    case BATTERYSENTINEL_DEV_SPEAKER:  return "speaker";
     default:                  return "other";
     }
 }
 
-static octans_device_kind_t infer_kind(const octans_hid_info_t *info,
-                                       const octans_hid_info_t *all,
+static batterysentinel_device_kind_t infer_kind(const batterysentinel_hid_info_t *info,
+                                       const batterysentinel_hid_info_t *all,
                                        size_t count,
-                                       octans_proto_variant_t var) {
+                                       batterysentinel_proto_variant_t var) {
     if (var == VAR_JIELI_TLV || var == VAR_INDEP_MCHOSE_V9 ||
         var == VAR_INDEP_MCHOSE_AUDIO_MC ||
         var == VAR_INDEP_HECATE_HEADSET || var == VAR_INDEP_EDIFIER_EC ||
         var == VAR_RAZER_PA_HEADSET || var == VAR_HX_GEN2 || var == VAR_HX_CLOUD3S) {
-        return OCTANS_DEV_HEADSET;
+        return BATTERYSENTINEL_DEV_HEADSET;
     }
     if (var == VAR_INDEP_HECATE_TWS) {
-        return OCTANS_DEV_EARBUDS;
+        return BATTERYSENTINEL_DEV_EARBUDS;
     }
     if (var == VAR_INDEP_FLYDIGI_V2) {
-        return OCTANS_DEV_GAMEPAD;
+        return BATTERYSENTINEL_DEV_GAMEPAD;
     }
     if (var == VAR_KB_ATK_EVISION || var == VAR_KB_VIA_RAW ||
         var == VAR_KB_KEYCHRON || var == VAR_KB_SEMICO_AA55 ||
@@ -86,19 +86,19 @@ static octans_device_kind_t infer_kind(const octans_hid_info_t *info,
         var == VAR_KB_LEOBOG_20B || var == VAR_KB_LEOBOG_BYTECH ||
         var == VAR_INDEP_AULA_KBD_AA || var == VAR_INDEP_1STPLAYER_NEO108 ||
         var == VAR_ROG_KB_1201) {
-        return OCTANS_DEV_KEYBOARD;
+        return BATTERYSENTINEL_DEV_KEYBOARD;
     }
-    octans_device_kind_t guessed = octans_infer_kind_from_group(info, all, count);
-    return (guessed != OCTANS_DEV_UNKNOWN) ? guessed : OCTANS_DEV_MOUSE;
+    batterysentinel_device_kind_t guessed = batterysentinel_infer_kind_from_group(info, all, count);
+    return (guessed != BATTERYSENTINEL_DEV_UNKNOWN) ? guessed : BATTERYSENTINEL_DEV_MOUSE;
 }
 
-static void auto_section(const octans_hid_info_t *info, wchar_t out[64]) {
+static void auto_section(const batterysentinel_hid_info_t *info, wchar_t out[64]) {
     swprintf(out, 64, L"Auto2_%04X_%04X_%016llX", info->vid, info->pid,
-             (unsigned long long)octans_group_signature(info, 1, 0));
+             (unsigned long long)batterysentinel_group_signature(info, 1, 0));
 }
 
-void octans_broad_format_rule_ini(const octans_hid_info_t *info,
-                                  octans_device_kind_t kind,
+void batterysentinel_broad_format_rule_ini(const batterysentinel_hid_info_t *info,
+                                  batterysentinel_device_kind_t kind,
                                   const char *proto_name,
                                   int is_auto,
                                   wchar_t *out,
@@ -118,7 +118,7 @@ void octans_broad_format_rule_ini(const octans_hid_info_t *info,
         if (*p == L'\r' || *p == L'\n') *p = L' ';
     wchar_t section[64];
     auto_section(info, section);
-    const char *kind_s = octans_kind_to_ini_str(kind);
+    const char *kind_s = batterysentinel_kind_to_ini_str(kind);
     const char *pname = proto_name ? proto_name : "compx_a";
 
     _snwprintf(
@@ -170,7 +170,7 @@ static int broad_wstr_has_ci(const wchar_t *hay, const char *needle) {
  *    ASUS AURA LED, MSI Mystic Light, generic RGB/LED controllers) that may not expose 0x0059.
  * This only excludes unknown broad-scan probing; known protocol-table devices, user rules,
  * and standard HID Battery reads are unaffected. */
-int octans_broad_group_has_lighting(const octans_hid_info_t *ifaces,
+int batterysentinel_broad_group_has_lighting(const batterysentinel_hid_info_t *ifaces,
                                     size_t iface_count,
                                     const char *group_key) {
     if (!ifaces || iface_count == 0u || !group_key || !group_key[0]) return 0;
@@ -190,8 +190,8 @@ int octans_broad_group_has_lighting(const octans_hid_info_t *ifaces,
     return 0;
 }
 
-static size_t select_candidates(const octans_hid_info_t *info,
-                                octans_proto_variant_t out[6]) {
+static size_t select_candidates(const batterysentinel_hid_info_t *info,
+                                batterysentinel_proto_variant_t out[6]) {
     size_t n = 0;
     uint16_t up = info->usage_page;
     uint16_t u  = info->usage;
@@ -254,80 +254,80 @@ static size_t select_candidates(const octans_hid_info_t *info,
 }
 
 /* An auto rule may only select a template we would still try today. */
-int octans_broad_rule_allowed(const octans_user_rule_t *rule,
-                              const octans_hid_info_t *all, size_t count, size_t i) {
-    const octans_hid_info_t *h = all+i;
+int batterysentinel_broad_rule_allowed(const batterysentinel_user_rule_t *rule,
+                              const batterysentinel_hid_info_t *all, size_t count, size_t i) {
+    const batterysentinel_hid_info_t *h = all+i;
     if (h->is_bluetooth || h->is_system_exclusive || h->open_error || h->usage_page < 0xFF00 ||
-        h->vid == OCTANS_LOGITECH_VID || h->vid != rule->vid || h->pid != rule->pid ||
+        h->vid == BATTERYSENTINEL_LOGITECH_VID || h->vid != rule->vid || h->pid != rule->pid ||
         h->usage_page != rule->usage_page || h->usage != rule->usage ||
-        octans_proto_skip_generic_iface(h) || octans_broad_group_has_lighting(all, count, h->group_key) ||
-        octans_proto_no_power_group(h, all, count) || octans_proto_rainy75_guard(h, all, count)) return 0;
+        batterysentinel_proto_skip_generic_iface(h) || batterysentinel_broad_group_has_lighting(all, count, h->group_key) ||
+        batterysentinel_proto_no_power_group(h, all, count) || batterysentinel_proto_rainy75_guard(h, all, count)) return 0;
     if (!_strnicmp(rule->section, "Auto2_", 6)) {
         wchar_t section[64];
         char key[64];
         auto_section(h, section);
-        octans_wide_to_utf8(section, key, sizeof(key));
+        batterysentinel_wide_to_utf8(section, key, sizeof(key));
         if (_stricmp(rule->section, key) || rule->interface_num != h->interface_num) return 0;
     } else {
         if (rule->name[0] && h->product[0] && _wcsicmp(rule->name, h->product)) return 0;
         for (size_t j = 0; j < count; ++j)
-            if (j != i && octans_user_rule_matches_iface(rule, all+j)) return 0;
+            if (j != i && batterysentinel_user_rule_matches_iface(rule, all+j)) return 0;
     }
-    octans_proto_variant_t cands[6];
+    batterysentinel_proto_variant_t cands[6];
     size_t n = select_candidates(h, cands);
     for (size_t k = 0; k < n; ++k)
         if (cands[k] == rule->template_variant) return 1;
     return 0;
 }
 
-int octans_broad_save(const wchar_t *path, const octans_hid_info_t *ifaces,
-                      const octans_broad_pending_t *pending, size_t available) {
+int batterysentinel_broad_save(const wchar_t *path, const batterysentinel_hid_info_t *ifaces,
+                      const batterysentinel_broad_pending_t *pending, size_t available) {
     size_t saved = 0;
     for (size_t j = 0; j < pending->count && saved < available; ++j) {
-        const octans_hid_info_t *h = ifaces + pending->hits[j].iface;
-        const char *tpl = octans_variant_to_template_name(pending->hits[j].variant);
+        const batterysentinel_hid_info_t *h = ifaces + pending->hits[j].iface;
+        const char *tpl = batterysentinel_variant_to_template_name(pending->hits[j].variant);
         wchar_t ini[512], section[64], existing[8];
         auto_section(h, section);
         /* Never overwrite a manual edit, including a converted auto rule. */
         if (GetPrivateProfileSectionW(section, existing, ARRAYSIZE(existing), path)) continue;
-        octans_broad_format_rule_ini(h, pending->hits[j].kind, tpl, 1, ini, ARRAYSIZE(ini));
-        if (!octans_user_rules_save_section(path, ini)) ++saved;
+        batterysentinel_broad_format_rule_ini(h, pending->hits[j].kind, tpl, 1, ini, ARRAYSIZE(ini));
+        if (!batterysentinel_user_rules_save_section(path, ini)) ++saved;
     }
     return saved != 0;
 }
 
-size_t octans_broad_scan_unknowns(const octans_hid_info_t *ifaces,
+size_t batterysentinel_broad_scan_unknowns(const batterysentinel_hid_info_t *ifaces,
                                   size_t iface_count,
                                   int *group_hit,
-                                  octans_broad_cache_t *cache,
-                                  octans_broad_pending_t *pending,
+                                  batterysentinel_broad_cache_t *cache,
+                                  batterysentinel_broad_pending_t *pending,
                                   int debug_log,
-                                  octans_proto_reading_t *out_readings,
+                                  batterysentinel_proto_reading_t *out_readings,
                                   size_t max_readings) {
     if (!ifaces || iface_count == 0 || !group_hit || !out_readings || max_readings == 0) return 0;
 
     size_t produced = 0;
 
     for (size_t i = 0; i < iface_count && produced < max_readings; ++i) {
-        const octans_hid_info_t *info = &ifaces[i];
+        const batterysentinel_hid_info_t *info = &ifaces[i];
         if (group_hit[i] || info->vid == 0u || info->is_system_exclusive || info->is_bluetooth) continue;
-        if (info->vid == OCTANS_LOGITECH_VID) continue;
+        if (info->vid == BATTERYSENTINEL_LOGITECH_VID) continue;
         if (info->usage_page < 0xFF00u) continue;
-        if (octans_proto_skip_generic_iface(info) ||
-            octans_proto_no_power_group(info, ifaces, iface_count) ||
-            octans_proto_rainy75_guard(info, ifaces, iface_count)) continue;
-        if (octans_broad_group_has_lighting(ifaces, iface_count, info->group_key)) continue;
+        if (batterysentinel_proto_skip_generic_iface(info) ||
+            batterysentinel_proto_no_power_group(info, ifaces, iface_count) ||
+            batterysentinel_proto_rainy75_guard(info, ifaces, iface_count)) continue;
+        if (batterysentinel_broad_group_has_lighting(ifaces, iface_count, info->group_key)) continue;
 
         uint64_t gh = hash_group_key(info->group_key);
         if (cache_contains(cache, gh)) continue;
 
-        octans_proto_variant_t cands[6];
+        batterysentinel_proto_variant_t cands[6];
         size_t cand_n = select_candidates(info, cands);
         if (cand_n == 0) continue;
 
         int hit_this_iface = 0;
         for (size_t c = 0; c < cand_n; ++c) {
-            octans_user_rule_t probe_rule;
+            batterysentinel_user_rule_t probe_rule;
             memset(&probe_rule, 0, sizeof(probe_rule));
             snprintf(probe_rule.section, sizeof(probe_rule.section), "broad_%04x", (unsigned)info->vid);
             probe_rule.vid = info->vid;
@@ -336,14 +336,14 @@ size_t octans_broad_scan_unknowns(const octans_hid_info_t *ifaces,
             probe_rule.usage = info->usage;
             probe_rule.interface_num = (int16_t)info->interface_num;
             probe_rule.kind = infer_kind(info, ifaces, iface_count, cands[c]);
-            probe_rule.conn = info->is_bluetooth ? OCTANS_CONN_BLUETOOTH : OCTANS_CONN_DONGLE_24G;
+            probe_rule.conn = info->is_bluetooth ? BATTERYSENTINEL_CONN_BLUETOOTH : BATTERYSENTINEL_CONN_DONGLE_24G;
             probe_rule.template_variant = cands[c];
             probe_rule.is_auto = 1;
 
-            octans_proto_reading_t r;
-            if (octans_user_rule_query_iface(&probe_rule, info, 150u, &r, NULL, 0, NULL) &&
+            batterysentinel_proto_reading_t r;
+            if (batterysentinel_user_rule_query_iface(&probe_rule, info, 150u, &r, NULL, 0, NULL) &&
                 r.valid && r.battery_percent >= 1 && r.battery_percent <= 100) {
-                const char *tpl_name = octans_variant_to_template_name(cands[c]);
+                const char *tpl_name = batterysentinel_variant_to_template_name(cands[c]);
                 snprintf(r.source_tag, sizeof(r.source_tag), "broad:%s", tpl_name ? tpl_name : "tpl");
                 strcpy(r.poll_group, info->group_key);
                 out_readings[produced++] = r;
@@ -355,7 +355,7 @@ size_t octans_broad_scan_unknowns(const octans_hid_info_t *ifaces,
                     }
                 }
 
-                if (pending && tpl_name && octans_reading_is_live(&r) &&
+                if (pending && tpl_name && batterysentinel_reading_is_live(&r) &&
                     pending->count < ARRAYSIZE(pending->hits)) {
                     size_t j = pending->count++;
                     pending->hits[j].iface = (uint8_t)i;
@@ -364,7 +364,7 @@ size_t octans_broad_scan_unknowns(const octans_hid_info_t *ifaces,
                 }
 
                 if (debug_log) {
-                    fprintf(stderr, "[octans] broad_scan matched %04X:%04X via %s -> %d%%\n",
+                    fprintf(stderr, "[batterysentinel] broad_scan matched %04X:%04X via %s -> %d%%\n",
                             info->vid, info->pid, tpl_name ? tpl_name : "?", (int)r.battery_percent);
                 }
                 break;
@@ -378,7 +378,7 @@ size_t octans_broad_scan_unknowns(const octans_hid_info_t *ifaces,
                 if (strcmp(ifaces[k].group_key, info->group_key) == 0 &&
                     ifaces[k].usage_page >= 0xFF00u &&
                     !ifaces[k].is_system_exclusive) {
-                    octans_proto_variant_t tmp[6];
+                    batterysentinel_proto_variant_t tmp[6];
                     if (select_candidates(&ifaces[k], tmp) > 0) {
                         has_more_in_group = 1;
                         break;

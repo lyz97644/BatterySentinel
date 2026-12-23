@@ -1,7 +1,6 @@
 #include "ui_diagnostics.h"
-#include "ui_feedback_send.h"
 #include "ui_theme.h"
-#include "octans_capture.h"
+#include "batterysentinel_capture.h"
 #include <shlobj.h>
 #include <dbt.h>
 #include <hidsdi.h>
@@ -13,8 +12,38 @@
 #include "ui_glyphs.h"
 #include <windowsx.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 namespace {
+
+/* Self-contained clipboard copy for the diagnostics report (no feedback module). */
+static bool CopyReportUtf8(HWND hwnd, const char *utf8) {
+    if (!utf8) return false;
+    int chars = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    if (chars <= 0) return false;
+    wchar_t *wide = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, (size_t)chars * sizeof(wchar_t));
+    if (!wide) return false;
+    if (MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, chars) == 0) {
+        HeapFree(GetProcessHeap(), 0, wide);
+        return false;
+    }
+    size_t wlen = wcslen(wide);
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, (wlen + 1u) * sizeof(wchar_t));
+    if (!mem) { HeapFree(GetProcessHeap(), 0, wide); return false; }
+    wchar_t *dst = (wchar_t *)GlobalLock(mem);
+    if (!dst) { GlobalFree(mem); HeapFree(GetProcessHeap(), 0, wide); return false; }
+    memcpy(dst, wide, (wlen + 1u) * sizeof(wchar_t));
+    GlobalUnlock(mem);
+    HeapFree(GetProcessHeap(), 0, wide);
+    if (OpenClipboard(hwnd)) {
+        EmptyClipboard();
+        bool ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr;
+        CloseClipboard();
+        if (!ok) GlobalFree(mem);
+        return ok;
+    }
+    GlobalFree(mem);
+    return false;
+}
 constexpr int Width = 408, Height = 466;
 constexpr float Margin = 16.f;
 constexpr float Left = 48.f, Right = Width - Margin;
@@ -24,15 +53,15 @@ constexpr UINT_PTR TimerPoll = 1, TimerHotplug = 2, TimerAnim = 3;
 
 enum Step { Pick, Match, Normal, Off, On, Plug, Unplug, Extend, Complete, Failed };
 enum Hit { None, FirstKind, FirstLink = FirstKind + 8, Reference = FirstLink + 5, Record, Secondary, Primary, Close, End };
-constexpr octans_device_kind_t kinds[] = {
-    OCTANS_DEV_MOUSE, OCTANS_DEV_KEYBOARD, OCTANS_DEV_HEADSET, OCTANS_DEV_GAMEPAD,
-    OCTANS_DEV_EARBUDS, OCTANS_DEV_SPEAKER, OCTANS_DEV_STYLUS, OCTANS_DEV_OTHER
+constexpr batterysentinel_device_kind_t kinds[] = {
+    BATTERYSENTINEL_DEV_MOUSE, BATTERYSENTINEL_DEV_KEYBOARD, BATTERYSENTINEL_DEV_HEADSET, BATTERYSENTINEL_DEV_GAMEPAD,
+    BATTERYSENTINEL_DEV_EARBUDS, BATTERYSENTINEL_DEV_SPEAKER, BATTERYSENTINEL_DEV_STYLUS, BATTERYSENTINEL_DEV_OTHER
 };
 
 struct Wizard {
     HWND hwnd, parent;
     DiagnosticHandler handler;
-    octans_capture_t *job;
+    batterysentinel_capture_t *job;
     UINT dpi;
     int step, pending, result, kind, link, hover, pressed, focus, seconds;
     bool standalone, rescan, editing, marked, fixed_link, removed, matched_once;
@@ -86,7 +115,7 @@ bool IsBusy() {
 bool ShowReading() {
     return w.step == Normal && w.pending != CAP_BEGIN;
 }
-bool Wired() { return w.link == OCTANS_CONN_WIRED; }
+bool Wired() { return w.link == BATTERYSENTINEL_CONN_WIRED; }
 bool CanRecord() { return w.editing && *w.digits && _wtoi(w.digits) <= 100; }
 
 void TargetMetrics(float cy[3], float &rail, float &card_l, float &card_t, float &card_b) {
@@ -246,7 +275,7 @@ bool Resources() {
         if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                 reinterpret_cast<IUnknown **>(s.write.Put())))) return false;
         auto format = [&](ComPtr<IDWriteTextFormat> &f, DWRITE_FONT_WEIGHT weight, float size, bool center) {
-            return CreateOctansTextFormat(s.write.Get(), weight, size,
+            return CreateBatterySentinelTextFormat(s.write.Get(), weight, size,
                 center ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING,
                 DWRITE_FONT_STRETCH_NORMAL, true, f);
         };
@@ -551,20 +580,20 @@ void Paint(HDC dc, const RECT *dirty = nullptr) {
                                                   : L10n(L"正在记录连接状态", L"Recording connections");
                 sub1 = L10n(L"请先保持连接", L"Keep the device connected");
             } else if (w.removed) {
-                heading = (w.link == OCTANS_CONN_DONGLE_24G || w.link == OCTANS_CONN_NEARLINK)
+                heading = (w.link == BATTERYSENTINEL_CONN_DONGLE_24G || w.link == BATTERYSENTINEL_CONN_NEARLINK)
                     ? L10n(L"请插回无线接收器", L"Plug the receiver back in")
-                    : w.link == OCTANS_CONN_WIRED
+                    : w.link == BATTERYSENTINEL_CONN_WIRED
                         ? L10n(L"请插回连接线", L"Plug the cable back in")
-                        : w.link == OCTANS_CONN_BLUETOOTH
+                        : w.link == BATTERYSENTINEL_CONN_BLUETOOTH
                             ? L10n(L"请重新连接蓝牙", L"Reconnect Bluetooth")
                             : L10n(L"请重新连接设备", L"Reconnect the device");
                 sub1 = L10n(L"检测到重新连接后自动继续", L"Continues when reconnection is detected");
             } else {
-                heading = (w.link == OCTANS_CONN_DONGLE_24G || w.link == OCTANS_CONN_NEARLINK)
+                heading = (w.link == BATTERYSENTINEL_CONN_DONGLE_24G || w.link == BATTERYSENTINEL_CONN_NEARLINK)
                     ? L10n(L"拔下无线接收器，再插回", L"Unplug receiver, then replug")
-                    : w.link == OCTANS_CONN_WIRED
+                    : w.link == BATTERYSENTINEL_CONN_WIRED
                         ? L10n(L"拔下连接线，再插回", L"Unplug cable, then replug")
-                        : w.link == OCTANS_CONN_BLUETOOTH
+                        : w.link == BATTERYSENTINEL_CONN_BLUETOOTH
                             ? L10n(L"断开蓝牙，再重新连接", L"Disconnect, then reconnect")
                             : L10n(L"断开设备，再重新连接", L"Disconnect, then reconnect");
                 sub1 = L10n(L"检测到重新连接后自动继续", L"Continues when reconnection is detected");
@@ -859,7 +888,7 @@ void Save() {
     }
     SYSTEMTIME t;
     GetLocalTime(&t);
-    swprintf(path, ARRAYSIZE(path), L"%ls\\Octans-Diagnostics-%04u%02u%02u-%02u%02u%02u-%03u.txt",
+    swprintf(path, ARRAYSIZE(path), L"%ls\\BatterySentinel-Diagnostics-%04u%02u%02u-%02u%02u%02u-%03u.txt",
              desktop, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) { KickAnim(); return; }
@@ -884,7 +913,7 @@ void StartCapture(int mode) {
         const auto &target = j->choices[j->selected];
         wcscpy_s(w.target, target.name);
         if (!w.link) {
-            for (int i = 1; i <= OCTANS_CONN_NEARLINK; ++i)
+            for (int i = 1; i <= BATTERYSENTINEL_CONN_NEARLINK; ++i)
                 if (target.conns == (1u << i)) w.link = i;
             j->req.conn_hint = uint8_t(w.link);
         }
@@ -1033,7 +1062,7 @@ void Action(int id) {
     } else if (w.step == Complete && skip) {
         Save();
     } else if (w.step == Complete && !w.handler) {
-        bool copied = FeedbackCopyUtf8(w.hwnd, j->report);
+        bool copied = CopyReportUtf8(w.hwnd, j->report);
         wcscpy_s(w.message, copied ? L10n(L"完整报告已复制", L"Full report copied")
                                    : L10n(L"剪贴板正忙，请重试", L"Clipboard busy. Try again."));
         w.mark_t = 0.f;
@@ -1161,7 +1190,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KEYDOWN:
         if (!(lp & (1L << 30)) || wp == VK_BACK || wp == VK_TAB) Key(wp);
         return 0;
-    case WM_OCTANS_CAPTURE_READY:
+    case WM_BATTERYSENTINEL_CAPTURE_READY:
         if (w.pending && w.step > Pick && w.step < Complete) Tick();
         return 0;
     case WM_DEVICECHANGE: {
@@ -1231,7 +1260,7 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (job->thread) CloseHandle(job->thread);
         if (old.handler && IsWindow(old.parent))
             old.handler(old.result, old.result ? nullptr : job->report, old.result ? 0 : job->length);
-        octans_capture_release(job);
+        batterysentinel_capture_release(job);
         if (old.standalone) GetState().ops.request_quit(GetState().backend_ctx);
         else if (GetState().initialized) {
             if (old.step == Pick) ScheduleIdleCleanup(400);
@@ -1244,27 +1273,27 @@ LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 }
 
-bool OpenDiagnostics(HWND parent, const octans_diag_request_t &req, DiagnosticHandler ready, HMONITOR monitor) {
+bool OpenDiagnostics(HWND parent, const batterysentinel_diag_request_t &req, DiagnosticHandler ready, HMONITOR monitor) {
     if (w.hwnd) { ShowWindow(w.hwnd, SW_RESTORE); SetForegroundWindow(w.hwnd); return !ready; }
     auto &st = GetState();
     if (!st.ops.request_diagnostics) return false;
     if (st.demo_hooks.on_action && ready) return RequestDiagnostic(req, ready);
-    auto j = static_cast<octans_capture_t *>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(octans_capture_t)));
+    auto j = static_cast<batterysentinel_capture_t *>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(batterysentinel_capture_t)));
     if (!j) return false;
     j->req = req;
     j->req.struct_size = sizeof(*j);
-    j->req.kind = OCTANS_DIAG_CAPTURE;
+    j->req.kind = BATTERYSENTINEL_DIAG_CAPTURE;
     j->monitor = st.host_hwnd != nullptr;
     j->refs = 1;
     j->wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!j->wake || st.ops.request_diagnostics(st.backend_ctx, &j->req) != 0 || !j->thread) {
-        octans_capture_release(j);
+        batterysentinel_capture_release(j);
         return false;
     }
     w.job = j;
     w.parent = parent;
     w.result = -2;
-    w.link = req.conn_hint <= OCTANS_CONN_NEARLINK ? req.conn_hint : 0;
+    w.link = req.conn_hint <= BATTERYSENTINEL_CONN_NEARLINK ? req.conn_hint : 0;
     w.fixed_link = parent && w.link;
     POINT pt{};
     GetCursorPos(&pt);
@@ -1279,7 +1308,7 @@ bool OpenDiagnostics(HWND parent, const octans_diag_request_t &req, DiagnosticHa
     while ((Px(Height) > area.bottom - area.top || Px(Width) > area.right - area.left) && w.dpi > 80) w.dpi -= 4;
     WNDCLASSW cls{};
     cls.hInstance = GetModuleHandleW(nullptr);
-    cls.lpszClassName = L"OctansDiagnosticsWnd";
+    cls.lpszClassName = L"BatterySentinelDiagnosticsWnd";
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.hIcon = LoadIconW(cls.hInstance, MAKEINTRESOURCEW(101));
     cls.lpfnWndProc = Proc;
@@ -1287,7 +1316,7 @@ bool OpenDiagnostics(HWND parent, const octans_diag_request_t &req, DiagnosticHa
     DWORD style = WS_POPUP;
     int width = Px(Width), height = Px(Height);
     auto win = CreateWindowExW(parent ? 0 : WS_EX_APPWINDOW, cls.lpszClassName,
-        L10n(L"Octans 设备诊断", L"Octans Diagnostics"), style,
+        L10n(L"BatterySentinel 设备诊断", L"BatterySentinel Diagnostics"), style,
         (area.left + area.right - width) / 2, (area.top + area.bottom - height) / 2,
         width, height, parent, nullptr, cls.hInstance, nullptr);
     if (!win) {
@@ -1295,7 +1324,7 @@ bool OpenDiagnostics(HWND parent, const octans_diag_request_t &req, DiagnosticHa
             InterlockedExchange(&j->cancel, 1);
             SetEvent(j->wake);
             CloseHandle(j->thread);
-            octans_capture_release(j);
+            batterysentinel_capture_release(j);
             w = {};
         }
         return false;
@@ -1317,4 +1346,4 @@ void CancelDiagnostics(DiagnosticHandler ready) {
         DestroyWindow(w.hwnd);
     }
 }
-} // namespace octans_ui
+} // namespace batterysentinel_ui

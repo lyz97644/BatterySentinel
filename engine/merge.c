@@ -7,12 +7,12 @@
 #include <string.h>
 #include <wchar.h>
 
-void octans_merge_init(octans_merge_state_t *m) {
+void batterysentinel_merge_init(batterysentinel_merge_state_t *m) {
     if (!m) return;
     memset(m, 0, sizeof(*m));
 }
 
-void octans_merge_set_pin(octans_merge_state_t *m, const char *device_id) {
+void batterysentinel_merge_set_pin(batterysentinel_merge_state_t *m, const char *device_id) {
     if (!m) return;
     if (!device_id || !device_id[0]) {
         m->pinned_id[0] = '\0';
@@ -22,9 +22,9 @@ void octans_merge_set_pin(octans_merge_state_t *m, const char *device_id) {
     m->pinned_id[sizeof(m->pinned_id) - 1] = '\0';
 }
 
-static const wchar_t *find_saved_alias(const octans_merge_state_t *m, const char *device_id) {
+static const wchar_t *find_saved_alias(const batterysentinel_merge_state_t *m, const char *device_id) {
     if (!m || !device_id || !device_id[0]) return NULL;
-    for (size_t i = 0; i < m->saved_alias_count && i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < m->saved_alias_count && i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (strcmp(m->saved_aliases[i].id, device_id) == 0 && m->saved_aliases[i].alias[0]) {
             return m->saved_aliases[i].alias;
         }
@@ -32,10 +32,10 @@ static const wchar_t *find_saved_alias(const octans_merge_state_t *m, const char
     return NULL;
 }
 
-static void store_saved_alias(octans_merge_state_t *m, const char *device_id, const wchar_t *alias) {
+static void store_saved_alias(batterysentinel_merge_state_t *m, const char *device_id, const wchar_t *alias) {
     if (!m || !device_id || !device_id[0]) return;
     size_t found = m->saved_alias_count;
-    for (size_t i = 0; i < m->saved_alias_count && i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < m->saved_alias_count && i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (strcmp(m->saved_aliases[i].id, device_id) == 0) {
             found = i;
             break;
@@ -54,7 +54,7 @@ static void store_saved_alias(octans_merge_state_t *m, const char *device_id, co
     }
 
     if (found == m->saved_alias_count) {
-        if (m->saved_alias_count < OCTANS_MAX_DEVICES) {
+        if (m->saved_alias_count < BATTERYSENTINEL_MAX_DEVICES) {
             found = m->saved_alias_count++;
         } else {
             found = 0;
@@ -66,10 +66,10 @@ static void store_saved_alias(octans_merge_state_t *m, const char *device_id, co
     m->saved_aliases[found].alias[63] = L'\0';
 }
 
-int octans_merge_set_alias(octans_merge_state_t *m, const char *device_id, const wchar_t *alias) {
+int batterysentinel_merge_set_alias(batterysentinel_merge_state_t *m, const char *device_id, const wchar_t *alias) {
     if (!m || !device_id || !device_id[0]) return -1;
     store_saved_alias(m, device_id, alias);
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (!m->slots[i].in_use) continue;
         if (strcmp(m->slots[i].view.id, device_id) == 0) {
             if (alias && alias[0]) {
@@ -233,6 +233,56 @@ static int name_is_receiver_label(const wchar_t *name) {
     return 0;
 }
 
+/* Razer HyperPolling Wireless Dongle (1532:00B3) is a generic 2.4G receiver
+ * shared by multiple mice. When the paired mouse is also plugged in via USB to
+ * charge, the dongle reading carries only "Razer HyperPolling Wireless Dongle"
+ * while the cable reading carries the real model name (e.g. DeathAdder V3 Pro).
+ * Adopt the wired model name for the dongle reading so both buses converge into
+ * one card. Only when exactly one wired Razer mouse is present and no other
+ * named Razer wireless device is active, so two Razer peripherals never merge. */
+static int is_razer_hyperpolling_dongle(const batterysentinel_proto_reading_t *r) {
+    return r && r->vid == 0x1532u && r->pid == 0x00B3u &&
+           r->conn == BATTERYSENTINEL_CONN_DONGLE_24G &&
+           (name_is_receiver_label(r->name) || wcsstr(r->name, L"HyperPolling") != NULL);
+}
+
+static int is_other_named_razer_wireless(const batterysentinel_proto_reading_t *r) {
+    if (!r || r->vid != 0x1532u || r->kind != BATTERYSENTINEL_DEV_MOUSE ||
+        !r->name[0] || r->conn == BATTERYSENTINEL_CONN_WIRED ||
+        r->conn == BATTERYSENTINEL_CONN_UNKNOWN) return 0;
+    return !is_razer_hyperpolling_dongle(r) && !name_is_receiver_label(r->name);
+}
+
+static const batterysentinel_proto_reading_t *normalize_razer_charging_batch(
+        const batterysentinel_proto_reading_t *readings, size_t count,
+        batterysentinel_proto_reading_t *copy, size_t copy_cap) {
+    if (!readings || count == 0 || count > copy_cap) return readings;
+    const batterysentinel_proto_reading_t *wired = NULL;
+    int wired_count = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const batterysentinel_proto_reading_t *r = &readings[i];
+        if (r->vid != 0x1532u || r->conn != BATTERYSENTINEL_CONN_WIRED ||
+            r->kind != BATTERYSENTINEL_DEV_MOUSE || !r->name[0] ||
+            name_is_receiver_label(r->name)) continue;
+        wired = r;
+        ++wired_count;
+    }
+    if (wired_count != 1 || !wired) return readings;
+    for (size_t i = 0; i < count; ++i) {
+        if (is_other_named_razer_wireless(&readings[i])) return readings;
+    }
+    int changed = 0;
+    memcpy(copy, readings, count * sizeof(copy[0]));
+    for (size_t i = 0; i < count; ++i) {
+        if (!is_razer_hyperpolling_dongle(&copy[i])) continue;
+        wcscpy(copy[i].name, wired->name);
+        if (wired->brand[0]) wcscpy(copy[i].brand, wired->brand);
+        copy[i].kind = wired->kind;
+        changed = 1;
+    }
+    return changed ? copy : readings;
+}
+
 static int tokens_lead_prefix_match(const char a_tok[12][24], size_t a_n,
                                     const char b_tok[12][24], size_t b_n) {
     if (a_n == 0 || b_n == 0) return 0;
@@ -288,13 +338,13 @@ static int bt_cross_tokens_match(const char a_tok[12][24], size_t a_n, const cha
     return 1;
 }
 
-static int kinds_compatible(octans_device_kind_t a, octans_device_kind_t b) {
-    if (a == OCTANS_DEV_UNKNOWN || a == OCTANS_DEV_OTHER) return 1;
-    if (b == OCTANS_DEV_UNKNOWN || b == OCTANS_DEV_OTHER) return 1;
+static int kinds_compatible(batterysentinel_device_kind_t a, batterysentinel_device_kind_t b) {
+    if (a == BATTERYSENTINEL_DEV_UNKNOWN || a == BATTERYSENTINEL_DEV_OTHER) return 1;
+    if (b == BATTERYSENTINEL_DEV_UNKNOWN || b == BATTERYSENTINEL_DEV_OTHER) return 1;
     return a == b;
 }
 
-static void compute_merge_key(const octans_proto_reading_t *r, char *out, size_t cap) {
+static void compute_merge_key(const batterysentinel_proto_reading_t *r, char *out, size_t cap) {
     if (is_exact_hidpp_unit_id(r->stable_id)) {
         /* Exact Logitech unitid (hidpp:xxxxxxxx) merges across dongle & wired cable. */
         strncpy(out, r->stable_id, cap - 1);
@@ -327,8 +377,8 @@ static void compute_merge_key(const octans_proto_reading_t *r, char *out, size_t
     out[cap - 1] = '\0';
 }
 
-static int find_slot_by_id(const octans_merge_state_t *m, const char *id) {
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+static int find_slot_by_id(const batterysentinel_merge_state_t *m, const char *id) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (m->slots[i].in_use && strcmp(m->slots[i].view.id, id) == 0) {
             return (int)i;
         }
@@ -340,15 +390,15 @@ static int is_barracuda_race(const char *id) {
     return strncmp(id, "razer:0552:", sizeof("razer:0552:") - 1u) == 0;
 }
 
-static int has_same_bus_sibling_in_batch(const octans_proto_reading_t *readings,
+static int has_same_bus_sibling_in_batch(const batterysentinel_proto_reading_t *readings,
                                          size_t count,
                                          const char *stable_id,
                                          uint16_t vid,
-                                         octans_conn_kind_t conn) {
-    if (!readings || !stable_id || !stable_id[0] || vid == 0 || conn == OCTANS_CONN_UNKNOWN) return 0;
+                                         batterysentinel_conn_kind_t conn) {
+    if (!readings || !stable_id || !stable_id[0] || vid == 0 || conn == BATTERYSENTINEL_CONN_UNKNOWN) return 0;
     int target_bt = is_bt_id(stable_id);
     for (size_t i = 0; i < count; ++i) {
-        const octans_proto_reading_t *cand = &readings[i];
+        const batterysentinel_proto_reading_t *cand = &readings[i];
         if (!cand->valid && !cand->asleep && !cand->offline && !cand->link_online) continue;
         if (cand->vid == vid && cand->conn == conn &&
             is_bt_id(cand->stable_id) == target_bt &&
@@ -359,16 +409,16 @@ static int has_same_bus_sibling_in_batch(const octans_proto_reading_t *readings,
     return 0;
 }
 
-static int slot_blocked_by_sibling(const octans_device_slot_t *s,
-                                   const octans_proto_reading_t *r,
+static int slot_blocked_by_sibling(const batterysentinel_device_slot_t *s,
+                                   const batterysentinel_proto_reading_t *r,
                                    int updated_this_tick_i,
-                                   const octans_proto_reading_t *readings,
+                                   const batterysentinel_proto_reading_t *readings,
                                    size_t count) {
     if (!s || !r || !r->stable_id[0] || !s->last_stable_id[0]) return 0;
     if (is_bt_id(r->stable_id) != is_bt_id(s->last_stable_id)) return 0;
     if (r->vid == 0 || s->view.vid != r->vid) return 0;
     if (strcmp(r->stable_id, s->last_stable_id) == 0) return 0;
-    if (r->conn == OCTANS_CONN_UNKNOWN || s->view.conn != r->conn) return 0;
+    if (r->conn == BATTERYSENTINEL_CONN_UNKNOWN || s->view.conn != r->conn) return 0;
     return s->poll_deferred || updated_this_tick_i ||
            has_same_bus_sibling_in_batch(readings, count, s->last_stable_id, r->vid, r->conn);
 }
@@ -376,11 +426,11 @@ static int slot_blocked_by_sibling(const octans_device_slot_t *s,
 /* Do not infer a pairing from enumeration order when two mice or two
  * receivers could own the same reading. Keep explicit SKU suffixes even
  * on names ending in "Receiver" or "Dongle". */
-static int vxe_unique_pair(int role, const octans_proto_reading_t *readings, size_t count) {
+static int vxe_unique_pair(int role, const batterysentinel_proto_reading_t *readings, size_t count) {
     int same = 0, other = 0;
     for (size_t i = 0; i < count; ++i) {
         if (!readings[i].valid) continue;
-        int candidate = octans_vxe_compx_role(readings[i].vid, readings[i].pid);
+        int candidate = batterysentinel_vxe_compx_role(readings[i].vid, readings[i].pid);
         if (candidate == role && ++same > 1) return 0;
         if (candidate == -role && ++other > 1) return 0;
     }
@@ -391,16 +441,16 @@ static int vxe_generic_receiver(int role, const char *core) {
     return role > 0 && (!*core || !strcmp(core, role == 1 ? "r1" : "dragonflyf1"));
 }
 
-static int find_matching_slot(const octans_merge_state_t *m,
-                              const octans_proto_reading_t *r,
+static int find_matching_slot(const batterysentinel_merge_state_t *m,
+                              const batterysentinel_proto_reading_t *r,
                               const char *key,
-                              const octans_proto_reading_t *readings,
+                              const batterysentinel_proto_reading_t *readings,
                               size_t count,
                               const int *updated_this_tick) {
     if (r->stable_id[0] && !is_barracuda_race(key)) {
-        for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+        for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
             if (!m->slots[i].in_use) continue;
-            const octans_device_slot_t *s = &m->slots[i];
+            const batterysentinel_device_slot_t *s = &m->slots[i];
             if (!kinds_compatible(r->kind, s->view.kind) || is_barracuda_race(s->view.id)) continue;
             if (s->last_stable_id[0] && strcmp(s->last_stable_id, r->stable_id) == 0) {
                 return (int)i;
@@ -408,10 +458,10 @@ static int find_matching_slot(const octans_merge_state_t *m,
         }
     }
 
-    int role = octans_vxe_compx_role(r->vid, r->pid);
+    int role = batterysentinel_vxe_compx_role(r->vid, r->pid);
     int exact = find_slot_by_id(m, key);
     if (exact >= 0 && !role &&
-        !octans_vxe_compx_role(m->slots[exact].view.vid, m->slots[exact].view.pid) &&
+        !batterysentinel_vxe_compx_role(m->slots[exact].view.vid, m->slots[exact].view.pid) &&
         !slot_blocked_by_sibling(&m->slots[exact], r,
                                  updated_this_tick ? updated_this_tick[exact] : 0,
                                  readings, count)) {
@@ -428,9 +478,9 @@ static int find_matching_slot(const octans_merge_state_t *m,
     int r_bt = is_bt_id(key);
     int r_exact_hidpp = is_exact_hidpp_unit_id(key);
 
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (!m->slots[i].in_use) continue;
-        const octans_device_slot_t *s = &m->slots[i];
+        const batterysentinel_device_slot_t *s = &m->slots[i];
         if (!kinds_compatible(r->kind, s->view.kind) || is_barracuda_race(s->view.id)) continue;
         if (slot_blocked_by_sibling(s, r,
                                     updated_this_tick ? updated_this_tick[i] : 0,
@@ -442,12 +492,12 @@ static int find_matching_slot(const octans_merge_state_t *m,
         char s_tok[12][24];
         char s_core[48];
         size_t s_tn = extract_core_model_tokens(sname, s_tok, s_core, sizeof(s_core));
-        int slot_role = octans_vxe_compx_role(s->view.vid, s->view.pid);
+        int slot_role = batterysentinel_vxe_compx_role(s->view.vid, s->view.pid);
         if (role && slot_role) {
             if (slot_role == role && (int)i == exact && r->pid == s->view.pid) return exact;
             if (slot_role != -role ||
-                r->conn != (role > 0 ? OCTANS_CONN_DONGLE_24G : OCTANS_CONN_WIRED) ||
-                s->view.conn != (role < 0 ? OCTANS_CONN_DONGLE_24G : OCTANS_CONN_WIRED)) continue;
+                r->conn != (role > 0 ? BATTERYSENTINEL_CONN_DONGLE_24G : BATTERYSENTINEL_CONN_WIRED) ||
+                s->view.conn != (role < 0 ? BATTERYSENTINEL_CONN_DONGLE_24G : BATTERYSENTINEL_CONN_WIRED)) continue;
             /* Do not infer a new 1085 <-> 127x pairing from two generic labels. */
             int infer = r->vid == 0x3554u || s->view.vid == 0x3554u;
             if ((r_core[0] && !strcmp(r_core, s_core)) ||
@@ -478,8 +528,8 @@ static int find_matching_slot(const octans_merge_state_t *m,
          * or shared family receiver label (e.g. "X7 Receiver 8K" <-> "X7 Pro Max Gaming Mouse") on
          * the same VID across different buses. */
         if (r->vid != 0 && s->view.vid == r->vid) {
-            int diff_bus = (r->conn != OCTANS_CONN_UNKNOWN &&
-                            s->view.conn != OCTANS_CONN_UNKNOWN &&
+            int diff_bus = (r->conn != BATTERYSENTINEL_CONN_UNKNOWN &&
+                            s->view.conn != BATTERYSENTINEL_CONN_UNKNOWN &&
                             r->conn != s->view.conn);
             if (r->merge_by_stable_id && !diff_bus) continue;
             if (strcmp(r_core, s_core) == 0) {
@@ -497,9 +547,9 @@ static int find_matching_slot(const octans_merge_state_t *m,
     return pair >= 0 && !ambiguous && vxe_unique_pair(role, readings, count) ? pair : -1;
 }
 
-static int alloc_slot(octans_merge_state_t *m, int is_background_reading) {
+static int alloc_slot(batterysentinel_merge_state_t *m, int is_background_reading) {
     int background_slot = -1;
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (!m->slots[i].in_use) return (int)i;
         if (background_slot < 0 && is_barracuda_race(m->slots[i].view.id))
             background_slot = (int)i;
@@ -508,7 +558,7 @@ static int alloc_slot(octans_merge_state_t *m, int is_background_reading) {
     if (background_slot >= 0) return background_slot;
     /* Evict oldest unseen slot if full. */
     size_t oldest = 0;
-    for (size_t i = 1; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 1; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (m->slots[i].last_seen_ms < m->slots[oldest].last_seen_ms) {
             oldest = i;
         }
@@ -516,76 +566,80 @@ static int alloc_slot(octans_merge_state_t *m, int is_background_reading) {
     return (int)oldest;
 }
 
-static int reading_priority(const octans_proto_reading_t *r) {
+static int reading_priority(const batterysentinel_proto_reading_t *r) {
     int p = 0;
     if (r->valid) p += 100;
     if (r->vid != 0) p += 30; /* Vendor HID protocol beats generic bt_devpkey */
     if (is_exact_hidpp_unit_id(r->stable_id)) p += 10;
-    if (r->power_state == OCTANS_PWR_CHARGING || r->power_state == OCTANS_PWR_FULL) p += 40;
-    if (r->conn == OCTANS_CONN_WIRED) p += 20;
+    if (r->power_state == BATTERYSENTINEL_PWR_CHARGING || r->power_state == BATTERYSENTINEL_PWR_FULL) p += 40;
+    if (r->conn == BATTERYSENTINEL_CONN_WIRED) p += 20;
     if (!r->is_estimated) p += 5;
     return p;
 }
 
-static octans_conn_kind_t vgn_f1_v2_se_conn(const octans_proto_reading_t *r) {
-    if (r->vid != 0x391Du || r->conn == OCTANS_CONN_BLUETOOTH) return OCTANS_CONN_UNKNOWN;
-    if (r->pid == 0x1A16u) return OCTANS_CONN_DONGLE_24G;
-    if (r->pid == 0x1019u) return OCTANS_CONN_WIRED;
-    return OCTANS_CONN_UNKNOWN;
+static batterysentinel_conn_kind_t vgn_f1_v2_se_conn(const batterysentinel_proto_reading_t *r) {
+    if (r->vid != 0x391Du || r->conn == BATTERYSENTINEL_CONN_BLUETOOTH) return BATTERYSENTINEL_CONN_UNKNOWN;
+    if (r->pid == 0x1A16u) return BATTERYSENTINEL_CONN_DONGLE_24G;
+    if (r->pid == 0x1019u) return BATTERYSENTINEL_CONN_WIRED;
+    return BATTERYSENTINEL_CONN_UNKNOWN;
 }
 
 /* #107. With 60/120s polling, a single timeout already exceeds 45s.
  * Keep the existing time limit for other models. Never mask an explicit
  * disconnect or extend the lifetime of a stale slot. */
-static int debounce_razer(octans_device_slot_t *s, uint64_t now) {
+static int debounce_razer(batterysentinel_device_slot_t *s, uint64_t now) {
     if (s->view.vid != 0x1532u || !s->last_valid_ms ||
-        s->view.power_state == OCTANS_PWR_SLEEPING || s->view.power_state == OCTANS_PWR_OFFLINE)
+        s->view.power_state == BATTERYSENTINEL_PWR_SLEEPING || s->view.power_state == BATTERYSENTINEL_PWR_OFFLINE)
         return 0;
     uint64_t age = now - s->last_valid_ms;
-    if (s->view.pid == 0x00D7u && s->view.conn == OCTANS_CONN_DONGLE_24G && !s->missed_basilisk) {
+    if (s->view.pid == 0x00D7u && s->view.conn == BATTERYSENTINEL_CONN_DONGLE_24G && !s->missed_basilisk) {
         s->missed_basilisk = 1;
-        if (age < OCTANS_ASLEEP_KEEP_MS) return 1;
+        if (age < BATTERYSENTINEL_ASLEEP_KEEP_MS) return 1;
     }
     return age < 45000ULL;
 }
 
-static int debounce_darmoshark_telink(const octans_device_slot_t *s, uint64_t now) {
+static int debounce_darmoshark_telink(const batterysentinel_device_slot_t *s, uint64_t now) {
     /* #188: the shared FF30 receiver can miss Feature 0x51 while active;
      * debounce single missed 15s polls without masking explicit connect==0 sleep. */
     if (s->view.vid != 0x248Au || s->view.pid != 0xFF30u ||
-        s->view.conn != OCTANS_CONN_DONGLE_24G || !s->last_valid_ms) return 0;
+        s->view.conn != BATTERYSENTINEL_CONN_DONGLE_24G || !s->last_valid_ms) return 0;
     /* Never turn explicit offline into sleeping on the next silent tick. */
-    return s->view.power_state == OCTANS_PWR_OFFLINE || now - s->last_valid_ms < 45000ULL;
+    return s->view.power_state == BATTERYSENTINEL_PWR_OFFLINE || now - s->last_valid_ms < 45000ULL;
 }
 
-static void apply_readings(octans_merge_state_t *m,
-                           const octans_proto_reading_t *readings,
+static void apply_readings(batterysentinel_merge_state_t *m,
+                           const batterysentinel_proto_reading_t *readings,
                            size_t count,
                            uint64_t now_ms,
                            int complete_scan) {
     if (!m) return;
 
-    int updated_this_tick[OCTANS_MAX_DEVICES];
-    int best_prio_this_tick[OCTANS_MAX_DEVICES];
-    octans_conn_kind_t live_wireless_conn[OCTANS_MAX_DEVICES];
-    const octans_proto_reading_t *vxe_radio[OCTANS_MAX_DEVICES] = {0};
+    batterysentinel_proto_reading_t norm_readings[64];
+    readings = normalize_razer_charging_batch(readings, count, norm_readings,
+                                              sizeof(norm_readings) / sizeof(norm_readings[0]));
+
+    int updated_this_tick[BATTERYSENTINEL_MAX_DEVICES];
+    int best_prio_this_tick[BATTERYSENTINEL_MAX_DEVICES];
+    batterysentinel_conn_kind_t live_wireless_conn[BATTERYSENTINEL_MAX_DEVICES];
+    const batterysentinel_proto_reading_t *vxe_radio[BATTERYSENTINEL_MAX_DEVICES] = {0};
     memset(updated_this_tick, 0, sizeof(updated_this_tick));
     memset(best_prio_this_tick, 0, sizeof(best_prio_this_tick));
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) live_wireless_conn[i] = OCTANS_CONN_UNKNOWN;
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) live_wireless_conn[i] = BATTERYSENTINEL_CONN_UNKNOWN;
 
-    const octans_proto_reading_t *vgn_battery = NULL;
+    const batterysentinel_proto_reading_t *vgn_battery = NULL;
     int vgn_radio_online = 0;
     unsigned vxe_radios = 0, vxe_wired = 0;
     for (size_t i = 0; i < count; ++i) {
-        const octans_proto_reading_t *r = &readings[i];
+        const batterysentinel_proto_reading_t *r = &readings[i];
         if (r->valid && !r->asleep && !r->offline) {
-            int role = octans_vxe_compx_role(r->vid, r->pid);
+            int role = batterysentinel_vxe_compx_role(r->vid, r->pid);
             if (role > 0) vxe_radios |= 1u << role;
             if (role < 0) vxe_wired |= 1u << -role;
         }
-        octans_conn_kind_t conn = vgn_f1_v2_se_conn(r);
-        if (conn == OCTANS_CONN_UNKNOWN || r->asleep || r->offline || (!r->valid && !r->link_online)) continue;
-        if (conn == OCTANS_CONN_DONGLE_24G) vgn_radio_online = 1;
+        batterysentinel_conn_kind_t conn = vgn_f1_v2_se_conn(r);
+        if (conn == BATTERYSENTINEL_CONN_UNKNOWN || r->asleep || r->offline || (!r->valid && !r->link_online)) continue;
+        if (conn == BATTERYSENTINEL_CONN_DONGLE_24G) vgn_radio_online = 1;
         if (r->battery_percent >= 0 && (!vgn_battery || reading_priority(r) > reading_priority(vgn_battery))) {
             vgn_battery = r;
         }
@@ -596,40 +650,40 @@ static void apply_readings(octans_merge_state_t *m,
     unsigned paired = vxe_radios & vxe_wired;
     for (int pass = 0; pass <= (paired != 0); ++pass)
     for (size_t i = 0; i < count; ++i) {
-        const octans_proto_reading_t *r = &readings[i];
+        const batterysentinel_proto_reading_t *r = &readings[i];
         if (paired) {
-            int role = octans_vxe_compx_role(r->vid, r->pid);
+            int role = batterysentinel_vxe_compx_role(r->vid, r->pid);
             if ((role < 0 && (paired & (1u << -role))) != pass) continue;
         }
         if (!r->valid && !r->asleep && !r->offline && !r->link_online) continue;
 
         char key[64];
-        octans_proto_reading_t canonical;
-        octans_conn_kind_t vgn_conn = vgn_f1_v2_se_conn(r);
+        batterysentinel_proto_reading_t canonical;
+        batterysentinel_conn_kind_t vgn_conn = vgn_f1_v2_se_conn(r);
         /* #173: ATK HUB 3.2.36 lists these two CompX devices separately.
          * The mouse's wired MI_00 is a keyboard, and the receiver doesn't
          * include the model in its name. Keep the receiver's old pin key. */
         if (r->vid == 0x373Bu &&
-            ((r->pid == 0x10C7u && r->conn == OCTANS_CONN_WIRED &&
+            ((r->pid == 0x10C7u && r->conn == BATTERYSENTINEL_CONN_WIRED &&
               !_wcsicmp(r->name, L"VXE R1 NK")) ||
-             (r->pid == 0x10C9u && r->conn == OCTANS_CONN_DONGLE_24G &&
+             (r->pid == 0x10C9u && r->conn == BATTERYSENTINEL_CONN_DONGLE_24G &&
               !_wcsicmp(r->name, L"NK mouse NANO dongle")))) {
             canonical = *r;
-            canonical.kind = OCTANS_DEV_MOUSE;
+            canonical.kind = BATTERYSENTINEL_DEV_MOUSE;
             r = &canonical;
             strcpy(key, "dev:373b:nkmousenanodongle");
-        } else if (r->vid == 0x046Du && r->pid == 0xB015u && r->conn == OCTANS_CONN_BLUETOOTH &&
+        } else if (r->vid == 0x046Du && r->pid == 0xB015u && r->conn == BATTERYSENTINEL_CONN_BLUETOOTH &&
                    !strncmp(r->stable_id, "hidpp:", 6)) {
             /* #202: Options+ model 6b015. A timeout during the three HID++
              * name fragments can leave only "Logitech Device". Preserve the
              * unit ID so two mice with the same model can still coexist. */
             canonical = *r;
-            canonical.kind = OCTANS_DEV_MOUSE;
+            canonical.kind = BATTERYSENTINEL_DEV_MOUSE;
             wcscpy(canonical.name, L"M720 Triathlon Multi-Device Mouse");
             r = &canonical;
             compute_merge_key(r, key, sizeof(key));
-        } else if (r->vid == 0x320Fu && r->pid == 0x5055u && r->kind == OCTANS_DEV_KEYBOARD &&
-                   r->conn == OCTANS_CONN_WIRED &&
+        } else if (r->vid == 0x320Fu && r->pid == 0x5055u && r->kind == BATTERYSENTINEL_DEV_KEYBOARD &&
+                   r->conn == BATTERYSENTINEL_CONN_WIRED &&
                    (!_wcsicmp(r->name, L"Rainy 75") || !_wcsicmp(r->name, L"Rainy75"))) {
             /* #189: use the 5088 receiver's existing pin key even if USB arrives
              * first. Do not strip WOB from other models or Bluetooth aliases. */
@@ -638,10 +692,10 @@ static void apply_readings(octans_merge_state_t *m,
             wcscpy(canonical.brand, L"WOB");
             r = &canonical;
             compute_merge_key(r, key, sizeof(key));
-        } else if (vgn_conn != OCTANS_CONN_UNKNOWN) {
+        } else if (vgn_conn != BATTERYSENTINEL_CONN_UNKNOWN) {
             canonical = *r;
             canonical.conn = vgn_conn;
-            canonical.kind = OCTANS_DEV_MOUSE;
+            canonical.kind = BATTERYSENTINEL_DEV_MOUSE;
             wcscpy(canonical.brand, L"VGN");
             wcscpy(canonical.name, L"VGN \u873B\u8713 F1 V2 SE");
             r = &canonical;
@@ -681,20 +735,20 @@ static void apply_readings(octans_merge_state_t *m,
             }
         }
 
-        octans_device_slot_t *s = &m->slots[idx];
+        batterysentinel_device_slot_t *s = &m->slots[idx];
         if (complete_scan && s->poll_deferred) continue;
         if (r->poll_group[0]) {
-            const unsigned bus = r->conn == OCTANS_CONN_WIRED;
+            const unsigned bus = r->conn == BATTERYSENTINEL_CONN_WIRED;
             memcpy(s->poll_group[bus], r->poll_group, sizeof(s->poll_group[bus]));
             s->poll_channel[bus] = r->poll_channel;
         }
         s->last_seen_ms = now_ms;
 
-        if (vgn_conn != OCTANS_CONN_UNKNOWN && vgn_radio_online) {
-            live_wireless_conn[idx] = OCTANS_CONN_DONGLE_24G;
-        } else if (r->valid && (r->conn == OCTANS_CONN_DONGLE_24G || r->conn == OCTANS_CONN_NEARLINK)) {
+        if (vgn_conn != BATTERYSENTINEL_CONN_UNKNOWN && vgn_radio_online) {
+            live_wireless_conn[idx] = BATTERYSENTINEL_CONN_DONGLE_24G;
+        } else if (r->valid && (r->conn == BATTERYSENTINEL_CONN_DONGLE_24G || r->conn == BATTERYSENTINEL_CONN_NEARLINK)) {
             live_wireless_conn[idx] = r->conn;
-            if (octans_vxe_compx_role(r->vid, r->pid) > 0) vxe_radio[idx] = r;
+            if (batterysentinel_vxe_compx_role(r->vid, r->pid) > 0) vxe_radio[idx] = r;
         }
 
         int prio = reading_priority(r);
@@ -720,14 +774,14 @@ static void apply_readings(octans_merge_state_t *m,
                 s->view.vid = r->vid;
                 s->view.pid = r->pid;
             }
-            if (r->kind != OCTANS_DEV_UNKNOWN &&
-                !(r->kind == OCTANS_DEV_OTHER && s->view.kind != OCTANS_DEV_UNKNOWN && s->view.kind != OCTANS_DEV_OTHER)) {
+            if (r->kind != BATTERYSENTINEL_DEV_UNKNOWN &&
+                !(r->kind == BATTERYSENTINEL_DEV_OTHER && s->view.kind != BATTERYSENTINEL_DEV_UNKNOWN && s->view.kind != BATTERYSENTINEL_DEV_OTHER)) {
                 s->view.kind = r->kind;
             }
-            if (r->conn != OCTANS_CONN_UNKNOWN) s->view.conn = r->conn;
+            if (r->conn != BATTERYSENTINEL_CONN_UNKNOWN) s->view.conn = r->conn;
             s->view.power_state = r->power_state;
-            const octans_proto_reading_t *battery = r;
-            if (vgn_conn != OCTANS_CONN_UNKNOWN && r->power_state == OCTANS_PWR_CHARGING &&
+            const batterysentinel_proto_reading_t *battery = r;
+            if (vgn_conn != BATTERYSENTINEL_CONN_UNKNOWN && r->power_state == BATTERYSENTINEL_PWR_CHARGING &&
                 r->battery_percent < 0) {
                 battery = vgn_battery;
             }
@@ -763,13 +817,13 @@ static void apply_readings(octans_merge_state_t *m,
                 wcsncpy(s->view.brand, r->brand, 31);
                 s->view.brand[31] = L'\0';
             }
-        } else if (r->link_online && vgn_conn == OCTANS_CONN_DONGLE_24G &&
+        } else if (r->link_online && vgn_conn == BATTERYSENTINEL_CONN_DONGLE_24G &&
                    !updated_this_tick[idx]) {
             updated_this_tick[idx] = 1;
             best_prio_this_tick[idx] = prio;
-            s->view.conn = OCTANS_CONN_DONGLE_24G;
+            s->view.conn = BATTERYSENTINEL_CONN_DONGLE_24G;
             s->view.pid = r->pid;
-            s->view.power_state = OCTANS_PWR_UNKNOWN;
+            s->view.power_state = BATTERYSENTINEL_PWR_UNKNOWN;
             if (r->battery_percent >= 0) {
                 s->view.battery_percent = r->battery_percent;
                 s->view.is_low_battery = r->battery_percent <= 10;
@@ -779,7 +833,7 @@ static void apply_readings(octans_merge_state_t *m,
                 if (!r->cached_reading || s->view.updated_ms == 0u) {
                 s->view.updated_ms = now_ms;
             }
-            } else if ((now_ms - s->last_valid_ms) > OCTANS_ASLEEP_KEEP_MS) {
+            } else if ((now_ms - s->last_valid_ms) > BATTERYSENTINEL_ASLEEP_KEEP_MS) {
                 s->view.battery_percent = -1;
                 s->view.is_low_battery = 0;
                 s->view.is_estimated = 0;
@@ -799,8 +853,8 @@ static void apply_readings(octans_merge_state_t *m,
                 }
                 s->view.vid = r->vid;
                 s->view.pid = r->pid;
-                if (r->kind != OCTANS_DEV_UNKNOWN) s->view.kind = r->kind;
-                if (r->conn != OCTANS_CONN_UNKNOWN) s->view.conn = r->conn;
+                if (r->kind != BATTERYSENTINEL_DEV_UNKNOWN) s->view.kind = r->kind;
+                if (r->conn != BATTERYSENTINEL_CONN_UNKNOWN) s->view.conn = r->conn;
                 if (!s->alias[0] && r->name[0] && !s->view.name[0]) {
                     wcsncpy(s->view.name, r->name, 63);
                     s->view.name[63] = L'\0';
@@ -809,8 +863,8 @@ static void apply_readings(octans_merge_state_t *m,
                     wcsncpy(s->view.brand, r->brand, 31);
                     s->view.brand[31] = L'\0';
                 }
-                s->view.power_state = r->offline ? OCTANS_PWR_OFFLINE : OCTANS_PWR_SLEEPING;
-                if (s->last_valid_ms == 0 || (now_ms - s->last_valid_ms) > OCTANS_ASLEEP_KEEP_MS) {
+                s->view.power_state = r->offline ? BATTERYSENTINEL_PWR_OFFLINE : BATTERYSENTINEL_PWR_SLEEPING;
+                if (s->last_valid_ms == 0 || (now_ms - s->last_valid_ms) > BATTERYSENTINEL_ASLEEP_KEEP_MS) {
                     s->view.battery_percent = -1;
                     s->view.voltage_mv = 0;
                     s->view.is_low_battery = 0;
@@ -825,11 +879,11 @@ static void apply_readings(octans_merge_state_t *m,
 
     /* When a peripheral keeps its 2.4G/NearLink receiver connected while plugged into PC USB
      * for charging, keep one unified card showing 2.4G/NearLink (preserving charging state). */
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (m->slots[i].in_use && updated_this_tick[i] &&
-            m->slots[i].view.conn == OCTANS_CONN_WIRED &&
-            live_wireless_conn[i] != OCTANS_CONN_UNKNOWN) {
-            octans_device_slot_t *s = &m->slots[i];
+            m->slots[i].view.conn == BATTERYSENTINEL_CONN_WIRED &&
+            live_wireless_conn[i] != BATTERYSENTINEL_CONN_UNKNOWN) {
+            batterysentinel_device_slot_t *s = &m->slots[i];
             s->view.conn = live_wireless_conn[i];
             /* The USB battery wins, but the next scan must recognize the
              * receiver even if the cable was enumerated first and removed. */
@@ -844,7 +898,7 @@ static void apply_readings(octans_merge_state_t *m,
     if (!complete_scan) return;
 
     /* Prune slots that disappeared from all buses and exceeded retention window. */
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (!m->slots[i].in_use) continue;
         if (m->slots[i].poll_deferred) continue;
         if (!updated_this_tick[i]) {
@@ -852,7 +906,7 @@ static void apply_readings(octans_merge_state_t *m,
              * connection state; drop them promptly on disconnect rather than lingering 5 min. */
             if (!m->slots[i].drop_when_missing && !is_bt_id(m->slots[i].view.id) &&
                 m->slots[i].last_valid_ms > 0 &&
-                (now_ms - m->slots[i].last_valid_ms) <= OCTANS_ASLEEP_KEEP_MS) {
+                (now_ms - m->slots[i].last_valid_ms) <= BATTERYSENTINEL_ASLEEP_KEEP_MS) {
                 /* Rapoo 2.4G mice (passive Report 0x07 push & Gen-1 0xBA), Razer 2.4G devices,
                  * and Darmoshark FF30 can miss single 15s poll windows while actively
                  * moving; debounce before SLEEPING. */
@@ -860,7 +914,7 @@ static void apply_readings(octans_merge_state_t *m,
                       (now_ms - m->slots[i].last_valid_ms) < 120000ULL) &&
                     !debounce_razer(&m->slots[i], now_ms) &&
                     !debounce_darmoshark_telink(&m->slots[i], now_ms)) {
-                    m->slots[i].view.power_state = OCTANS_PWR_SLEEPING;
+                    m->slots[i].view.power_state = BATTERYSENTINEL_PWR_SLEEPING;
                 }
             } else {
                 m->slots[i].in_use = 0;
@@ -869,10 +923,10 @@ static void apply_readings(octans_merge_state_t *m,
     }
 }
 
-int octans_merge_deferred(const octans_merge_state_t *m, const char *group, unsigned channel) {
+int batterysentinel_merge_deferred(const batterysentinel_merge_state_t *m, const char *group, unsigned channel) {
     if (!m || !group || !*group) return 0;
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
-        const octans_device_slot_t *s = &m->slots[i];
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
+        const batterysentinel_device_slot_t *s = &m->slots[i];
         if (!s->in_use || !s->poll_deferred) continue;
         for (unsigned bus = 0; bus < 2; ++bus)
             if (s->poll_channel[bus] == channel && !strcmp(s->poll_group[bus], group)) return 1;
@@ -880,17 +934,17 @@ int octans_merge_deferred(const octans_merge_state_t *m, const char *group, unsi
     return 0;
 }
 
-void octans_merge_apply(octans_merge_state_t *m, const octans_proto_reading_t *readings,
+void batterysentinel_merge_apply(batterysentinel_merge_state_t *m, const batterysentinel_proto_reading_t *readings,
                         size_t count, uint64_t now_ms) {
     apply_readings(m, readings, count, now_ms, 1);
 }
 
-void octans_merge_apply_preview(octans_merge_state_t *copy, const octans_proto_reading_t *live,
+void batterysentinel_merge_apply_preview(batterysentinel_merge_state_t *copy, const batterysentinel_proto_reading_t *live,
                                 size_t count, uint64_t now_ms) {
     apply_readings(copy, live, count, now_ms, 0);
 }
 
-void octans_merge_apply_barracuda(octans_merge_state_t *m, const octans_proto_reading_t *reading,
+void batterysentinel_merge_apply_barracuda(batterysentinel_merge_state_t *m, const batterysentinel_proto_reading_t *reading,
                                   uint64_t now_ms) {
     if (reading->valid) {
         apply_readings(m, reading, 1u, now_ms, 0);
@@ -900,14 +954,14 @@ void octans_merge_apply_barracuda(octans_merge_state_t *m, const octans_proto_re
     }
 }
 
-size_t octans_merge_export(const octans_merge_state_t *m,
-                           octans_device_view_t *out,
+size_t batterysentinel_merge_export(const batterysentinel_merge_state_t *m,
+                           batterysentinel_device_view_t *out,
                            size_t max_count) {
     if (!m) return 0;
 
-    octans_device_view_t tmp[OCTANS_MAX_DEVICES];
+    batterysentinel_device_view_t tmp[BATTERYSENTINEL_MAX_DEVICES];
     size_t n = 0;
-    for (size_t i = 0; i < OCTANS_MAX_DEVICES; ++i) {
+    for (size_t i = 0; i < BATTERYSENTINEL_MAX_DEVICES; ++i) {
         if (m->slots[i].in_use) {
             tmp[n++] = m->slots[i].view;
         }
@@ -915,7 +969,7 @@ size_t octans_merge_export(const octans_merge_state_t *m,
 
     /* Simple insertion sort: pinned first, then name/id. */
     for (size_t i = 1; i < n; ++i) {
-        octans_device_view_t cur = tmp[i];
+        batterysentinel_device_view_t cur = tmp[i];
         int cur_pin = (m->pinned_id[0] && strcmp(cur.id, m->pinned_id) == 0) ? 1 : 0;
         size_t j = i;
         while (j > 0) {
@@ -933,7 +987,7 @@ size_t octans_merge_export(const octans_merge_state_t *m,
 
     if (out && max_count > 0) {
         size_t copy_n = n < max_count ? n : max_count;
-        memcpy(out, tmp, copy_n * sizeof(octans_device_view_t));
+        memcpy(out, tmp, copy_n * sizeof(batterysentinel_device_view_t));
     }
     return n;
 }

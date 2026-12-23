@@ -1,6 +1,6 @@
 #include "ui_i18n.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 UiLanguage DetectSystemLanguage() {
     LANGID lid = GetUserDefaultUILanguage();
@@ -169,7 +169,7 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     { L"\u7acb\u5373\u5237\u65b0\u7535\u91cf", L"\u7acb\u5373\u5237\u65b0\u96fb\u91cf", L"Refresh now", L"\u4eca\u3059\u3050\u66f4\u65b0", L"\uc9c0\uae08 \uc0c8\ub85c\uace0\uce68", L"\u041e\u0431\u043d\u043e\u0432\u0438\u0442\u044c" },
 
     /* STR_TRAY_NO_DEV_TIP */
-    { L"Octans \u00b7 \u672a\u68c0\u6d4b\u5230\u65e0\u7ebf\u5916\u8bbe", L"Octans \u00b7 \u672a\u5075\u6e2c\u5230\u7121\u7dda\u5916\u8a2d", L"Octans \u00b7 No wireless devices", L"Octans \u00b7 \u7121\u7dda\u6a5f\u5668\u306a\u3057", L"Octans \u00b7 \ubb34\uc120 \uc7a5\uce58 \uc5c6\uc74c", L"Octans \u00b7 \u041d\u0435\u0442 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432" },
+    { L"BatterySentinel \u00b7 \u672a\u68c0\u6d4b\u5230\u65e0\u7ebf\u5916\u8bbe", L"BatterySentinel \u00b7 \u672a\u5075\u6e2c\u5230\u7121\u7dda\u5916\u8a2d", L"BatterySentinel \u00b7 No wireless devices", L"BatterySentinel \u00b7 \u7121\u7dda\u6a5f\u5668\u306a\u3057", L"BatterySentinel \u00b7 \ubb34\uc120 \uc7a5\uce58 \uc5c6\uc74c", L"BatterySentinel \u00b7 \u041d\u0435\u0442 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432" },
     /* STR_TRAY_MORE_FMT */
     { L"\n...\u7b49 %u \u53f0", L"\n...\u7b49 %u \u53f0", L"\n...and %u more", L"\n...\u4ed6 %u\u53f0", L"\n...\uc678 %u\ub300", L"\n...\u0438 \u0435\u0449\u0451 %u" },
     /* STR_LOW_BAT_TITLE */
@@ -196,7 +196,9 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     /* STR_BTN_CONFIRM */
     { L"\u786e\u8ba4", L"\u78ba\u8a8d", L"Done", L"\u6c7a\u5b9a", L"\ud655\uc778", L"\u0413\u043e\u0442\u043e\u0432\u043e" },
     /* STR_LOW_BAT_ALERT */
-    { L"\u4f4e\u7535\u91cf\u8b66\u544a", L"\u4f4e\u96fb\u91cf\u8b66\u544a", L"Low Battery", L"\u4f4e\u96fb\u6c60\u8b66\u544a", L"\ubc30\ud130\ub9ac \uc54c\ub9bc", L"\u0420\u0430\u0437\u0440\u044f\u0434" },
+    { L"\u7535\u91cf\u63d0\u793a", L"\u96fb\u91cf\u63d0\u793a", L"Battery alert", L"\u96fb\u6c60\u6b8b\u91cf\u901a\u77e5", L"\ubc30\ud130\ub9ac \uc54c\ub9bc", L"\u0423\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435" },
+    /* STR_LOW_BAT_ALERT_DESC */
+    { L"\u6240\u6709\u5916\u8bbe\u7535\u91cf\u4f4e\u4e8e\u9608\u503c\u65f6\u63d0\u9192\u5145\u7535", L"\u6240\u6709\u5916\u8a2d\u96fb\u91cf\u4f4e\u65bc\u6a23\u9650\u6642\u63d0\u9192\u5145\u96fb", L"Notify when any device drops below the threshold", L"\u5168\u3066\u306e\u6a5f\u5668\u304c\u95be\u5024\u4ee5\u4e0b\u306b\u306a\u308b\u3068\u901a\u77e5", L"\uc7a5\uce58 \ubc30\ud130\ub9ac\uac00 \uc784\uacc4\uac12 \uc774\ud558\ub85c \ub5a8\uc5b4\uc9c0\uba74 \uc54c\ub9bc", L"\u0423\u0432\u0435\u0434\u043e\u043c\u043b\u044f\u0442\u044c, \u043a\u043e\u0433\u0434\u0430 \u0437\u0430\u0440\u044f\u0434 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432 \u043d\u0438\u0436\u0435 \u043f\u043e\u0440\u043e\u0433\u0430" },
     /* STR_DEVICE_ICON */
     { L"\u8bbe\u5907\u56fe\u6807", L"\u88dd\u7f6e\u5716\u793a", L"Device Icon", L"\u30a2\u30a4\u30b3\u30f3", L"\uc7a5\uce58 \uc544\uc774\ucf58", L"\u0418\u043a\u043e\u043d\u043a\u0430" },
     /* STR_KIND_MOUSE */
@@ -247,12 +249,12 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     { L"透明度", L"透明度", L"Transparency", L"透明度", L"투명도", L"Прозрачность" },
     /* STR_DROP_TRAY */
     { L"移到托盘", L"移到系統匣", L"Move to tray", L"トレイへ移動", L"트레이로 이동", L"В область уведомлений" },
-    /* STR_ABOUT_OCTANS */
-    { L"\u5173\u4e8e Octans", L"\u95dc\u65bc Octans", L"About Octans", L"Octans \u306b\u3064\u3044\u3066", L"Octans \uc815\ubcf4", L"\u041e \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0435" },
+    /* STR_ABOUT_BATTERYSENTINEL */
+    { L"\u5173\u4e8e BatterySentinel", L"\u95dc\u65bc BatterySentinel", L"About BatterySentinel", L"BatterySentinel \u306b\u3064\u3044\u3066", L"BatterySentinel \uc815\ubcf4", L"\u041e \u043f\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0435" },
     /* STR_NEW_VERSION_BADGE */
     { L"\u6709\u65b0\u7248", L"\u6709\u65b0\u7248", L"New", L"\u65b0\u7248", L"\uc0c8\ubc84\uc804", L"\u041e\u0431\u043d." },
-    /* STR_QUIT_OCTANS */
-    { L"\u9000\u51fa Octans", L"\u9000\u51fa Octans", L"Quit Octans", L"Octans \u3092\u7d42\u4e86", L"Octans \uc885\ub8cc", L"\u0412\u044b\u0439\u0442\u0438" },
+    /* STR_QUIT_BATTERYSENTINEL */
+    { L"\u9000\u51fa BatterySentinel", L"\u9000\u51fa BatterySentinel", L"Quit BatterySentinel", L"BatterySentinel \u3092\u7d42\u4e86", L"BatterySentinel \uc885\ub8cc", L"\u0412\u044b\u0439\u0442\u0438" },
 
     /* STR_SETTINGS_GENERAL */
     { L"\u5e38\u89c4", L"\u4e00\u822c", L"General", L"\u4e00\u822c", L"\uc77c\ubc18", L"\u041e\u0441\u043d\u043e\u0432\u043d\u044b\u0435" },
@@ -311,9 +313,9 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     { L"\u754c\u9762\u8bed\u8a00", L"\u4ecb\u9762\u8a9e\u8a00", L"Language", L"\u8868\u793a\u8a00\u8a9e", L"\ud45c\uc2dc \uc5b8\uc5b4", L"\u042f\u0437\u044b\u043a \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430" },
 
     /* STR_ABOUT_TITLE */
-    { L"\u5173\u4e8e Octans", L"\u95dc\u65bc Octans", L"About Octans", L"Octans \u306b\u3064\u3044\u3066", L"Octans \uc815\ubcf4", L"\u041e Octans" },
+    { L"\u5173\u4e8e BatterySentinel", L"\u95dc\u65bc BatterySentinel", L"About BatterySentinel", L"BatterySentinel \u306b\u3064\u3044\u3066", L"BatterySentinel \uc815\ubcf4", L"\u041e BatterySentinel" },
     /* STR_ABOUT_META_FMT */
-    { L"v%ls \u00b7 \u4f5c\u8005 s0ng1v \u00b7 GPL-3.0", L"v%ls \u00b7 \u4f5c\u8005 s0ng1v \u00b7 GPL-3.0", L"v%ls \u00b7 by s0ng1v \u00b7 GPL-3.0", L"v%ls \u00b7 \u4f5c\u8005 s0ng1v \u00b7 GPL-3.0", L"v%ls \u00b7 s0ng1v \u00b7 GPL-3.0", L"v%ls \u00b7 s0ng1v \u00b7 GPL-3.0" },
+    { L"v%ls \u00b7 \u4f5c\u8005 Leo \u00b7 GPL-3.0", L"v%ls \u00b7 \u4f5c\u8005 Leo \u00b7 GPL-3.0", L"v%ls \u00b7 by Leo \u00b7 GPL-3.0", L"v%ls \u00b7 \u4f5c\u8005 Leo \u00b7 GPL-3.0", L"v%ls \u00b7 Leo \u00b7 GPL-3.0", L"v%ls \u00b7 Leo \u00b7 GPL-3.0" },
     /* STR_ABOUT_TAGLINE */
     { L"\u8f7b\u91cf\u539f\u751f Windows \u65e0\u7ebf\u5916\u8bbe\u7535\u91cf\u6258\u76d8", L"\u8f15\u91cf\u539f\u751f Windows \u7121\u7dda\u5916\u8a2d\u96fb\u91cf\u5de5\u4f5c\u5217", L"Lightweight wireless battery tray", L"\u8efd\u91cf\u30cd\u30a4\u30c6\u30a3\u30d6\u7121\u7dda\u96fb\u6c60\u30e2\u30cb\u30bf\u30fc", L"\uac00\ubcbc\uc6b4 \ubb34\uc120 \uc7a5\uce58 \ubc30\ud130\ub9ac \ud2b8\ub808\uc774", L"\u041b\u0451\u0433\u043a\u0438\u0439 \u043c\u043e\u043d\u0438\u0442\u043e\u0440 \u0437\u0430\u0440\u044f\u0434\u0430 \u0432 \u0442\u0440\u0435\u0435" },
     /* STR_ABOUT_DETAIL_AUTO */
@@ -351,7 +353,7 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     /* STR_ABOUT_UP_TO_DATE */
     { L"\u5f53\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c", L"\u76ee\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c", L"You're up to date", L"\u6700\u65b0\u30d0\u30fc\u30b8\u30e7\u30f3\u3067\u3059", L"\ucd5c\uc2e0 \ubc84\uc804\uc785\ub2c8\ub2e4", L"\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u0430 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u044f\u044f \u0432\u0435\u0440\u0441\u0438\u044f" },
     /* STR_ABOUT_UP_TO_DATE_DETAIL_FMT */
-    { L"Octans v%ls \u00b7 \u5df2\u901a\u8fc7\u955c\u50cf\u6e90\u6821\u9a8c", L"Octans v%ls \u00b7 \u5df2\u901a\u904e\u93e1\u50cf\u6e90\u6821\u9a57", L"Octans v%ls \u00b7 Verified up to date", L"Octans v%ls \u00b7 \u6700\u65b0\u78ba\u8a8d\u6e08\u307f", L"Octans v%ls \u00b7 \ucd5c\uc2e0 \ubc84\uc804 \ud655\uc778 \uc644\ub8cc", L"Octans v%ls \u00b7 \u041f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e" },
+    { L"BatterySentinel v%ls \u00b7 \u5df2\u901a\u8fc7\u955c\u50cf\u6e90\u6821\u9a8c", L"BatterySentinel v%ls \u00b7 \u5df2\u901a\u904e\u93e1\u50cf\u6e90\u6821\u9a57", L"BatterySentinel v%ls \u00b7 Verified up to date", L"BatterySentinel v%ls \u00b7 \u6700\u65b0\u78ba\u8a8d\u6e08\u307f", L"BatterySentinel v%ls \u00b7 \ucd5c\uc2e0 \ubc84\uc804 \ud655\uc778 \uc644\ub8cc", L"BatterySentinel v%ls \u00b7 \u041f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e" },
     /* STR_ABOUT_CHECK_ERR */
     { L"\u68c0\u67e5\u66f4\u65b0\u5931\u8d25", L"\u6aa2\u67e5\u66f4\u65b0\u5931\u6557", L"Update check failed", L"\u66f4\u65b0\u306e\u78ba\u8a8d\u306b\u5931\u6557", L"\uc5c5\ub370\uc774\ud2b8 \ud655\uc778 \uc2e4\ud328", L"\u041e\u0448\u0438\u0431\u043a\u0430 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438" },
     /* STR_ABOUT_DL_STATUS */
@@ -365,7 +367,7 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     /* STR_ABOUT_INSTALL_STATUS */
     { L"\u6821\u9a8c\u901a\u8fc7\uff0c\u6b63\u5728\u542f\u52a8\u5347\u7ea7...", L"\u6821\u9a57\u901a\u904e\uff0c\u6b63\u5728\u555f\u52d5\u5347\u7d1a...", L"Verified, launching installer...", L"\u691c\u8a3c\u5b8c\u4e86\u3001\u30a2\u30c3\u30d7\u30b0\u30ec\u30fc\u30c9\u3092\u958b\u59cb...", L"\uac80\uc99d \uc644\ub8cc, \uc5c5\uadf8\ub808\uc774\ub4dc \uc2dc\uc791 \uc911...", L"\u041f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u043e, \u0437\u0430\u043f\u0443\u0441\u043a \u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0438..." },
     /* STR_ABOUT_INSTALL_DETAIL */
-    { L"\u5b89\u88c5\u5b8c\u6210\u540e\u5c06\u81ea\u52a8\u6253\u5f00\u65b0\u7248 Octans", L"\u5b89\u88dd\u5b8c\u6210\u5f8c\u5c07\u81ea\u52d5\u958b\u555f\u65b0\u7248 Octans", L"Octans will reopen automatically", L"\u5b8c\u4e86\u5f8c Octans \u3092\u81ea\u52d5\u3067\u958b\u304d\u307e\u3059", L"\uc644\ub8cc \ud6c4 \uc0c8 \ubc84\uc804 Octans\uac00 \uc5f4\ub9bd\ub2c8\ub2e4", L"Octans \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438" },
+    { L"\u5b89\u88c5\u5b8c\u6210\u540e\u5c06\u81ea\u52a8\u6253\u5f00\u65b0\u7248 BatterySentinel", L"\u5b89\u88dd\u5b8c\u6210\u5f8c\u5c07\u81ea\u52d5\u958b\u555f\u65b0\u7248 BatterySentinel", L"BatterySentinel will reopen automatically", L"\u5b8c\u4e86\u5f8c BatterySentinel \u3092\u81ea\u52d5\u3067\u958b\u304d\u307e\u3059", L"\uc644\ub8cc \ud6c4 \uc0c8 \ubc84\uc804 BatterySentinel\uac00 \uc5f4\ub9bd\ub2c8\ub2e4", L"BatterySentinel \u043e\u0442\u043a\u0440\u043e\u0435\u0442\u0441\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438" },
     /* STR_ABOUT_LAUNCH_ERR */
     { L"\u542f\u52a8\u5b89\u88c5\u7a0b\u5e8f\u5931\u8d25", L"\u555f\u52d5\u5b89\u88dd\u7a0b\u5f0f\u5931\u6557", L"Failed to launch installer", L"\u30a4\u30f3\u30b9\u30c8\u30fc\u30e9\u30fc\u8d77\u52d5\u5931\u6557", L"\uc124\uce58 \ud504\ub85c\uadf8\ub7a8 \uc2e4\ud589 \uc2e4\ud328", L"\u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u043f\u0443\u0441\u043a\u0430" },
     /* STR_ABOUT_UPDATE_ERR */
@@ -483,6 +485,31 @@ static const wchar_t * const kStrings[STR_COUNT][UI_LANG_COUNT] = {
     { L"重测失败，已保留上次报告", L"重測失敗，已保留上次報告", L"Retry failed. Prior report kept.", L"再診断に失敗。前回の記録を保持", L"재검사 실패. 이전 기록 유지", L"Ошибка. Прошлый отчёт сохранён." },
     { L"已保留之前的报告，请继续诊断当前设备。", L"已保留先前的報告，請繼續診斷目前裝置。", L"Reports kept. Retry the current device.", L"前の結果を保持しました。診断を再開できます。", L"이전 결과가 저장됐습니다. 현재 기기를 다시 검사하세요.", L"Отчёты сохранены. Повторите проверку." },
     { L"设备诊断", L"裝置診斷", L"Device diagnostics", L"機器診断", L"기기 진단", L"Диагностика устройств" },
+    /* STR_NOTIFY_MODE */
+    { L"通知方式", L"通知方式", L"Notify method", L"通知方法", L"알림 방식", L"Способ уведомления" },
+    /* STR_NOTIFY_MODE_TRAY */
+    { L"仅托盘气泡", L"僅托盤氣泡", L"Tray balloon only", L"トレイの吹き出しのみ", L"트레이 풍선만", L"Только всплывающее уведомление" },
+    /* STR_NOTIFY_MODE_CENTER */
+    { L"仅通知中心", L"僅通知中心", L"Notification center only", L"通知センターのみ", L"알림 센터만", L"Только центр уведомлений" },
+    /* STR_NOTIFY_MODE_BOTH */
+    { L"托盘 + 通知中心", L"托盤 + 通知中心", L"Tray + notification center", L"トレイ + 通知センター", L"트레이 + 알림 센터", L"Лоток + центр уведомлений" },
+    /* STR_NOTIFY_MODE_DESC */
+    { L"\u9009\u62e9\u4f4e\u7535\u91cf\u4e0e\u5145\u6ee1\u7535\u63d0\u793a\u7684\u53d1\u9001\u65b9\u5f0f", L"\u9078\u64c7\u4f4e\u96fb\u91cf\u8207\u5145\u6eff\u96fb\u63d0\u793a\u7684\u767c\u9001\u65b9\u5f0f", L"Choose how low-battery and full-charge alerts are delivered", L"\u4f4e\u6b8b\u91cf\u30fb\u5145\u96fb\u5b8c\u4e86\u901a\u77e5\u306e\u914d\u4fe1\u65b9\u6cd5\u3092\u9078\u629e", L"\ubd80\uc871\u00b7\ucda9\uc804 \uc644\ub8cc \uc54c\ub9bc \uc804\ub2ec \ubc29\uc2dd \uc120\ud0dd", L"\u0412\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u043f\u043e\u0441\u043e\u0431 \u0434\u043e\u0441\u0442\u0430\u0432\u043a\u0438 \u043e\u043f\u043e\u0432\u0435\u0449\u0435\u043d\u0438\u0439 \u043e \u0437\u0430\u0440\u044f\u0434\u0435" },
+
+    /* STR_FULL_BAT_TITLE */
+    { L"\u5df2\u5145\u6ee1\u7535", L"\u5df2\u5145\u6eff\u96fb", L"Fully Charged", L"\u5145\u96fb\u5b8c\u4e86", L"\ucda9\uc804 \uc644\ub8cc", L"\u041f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0437\u0430\u0440\u044f\u0436\u0435\u043d\u043e" },
+    /* STR_FULL_BAT_BODY_ONE_FMT */
+    { L"%ls \u5df2\u5145\u6ee1\u7535\uff08100%%\uff09\uff0c\u53ef\u62d4\u4e0b\u5145\u7535\u7ebf\u3002", L"%ls \u5df2\u5145\u6eff\u96fb\uff08100%%\uff09\uff0c\u53ef\u62d4\u4e0b\u5145\u96fb\u7dda\u3002", L"%ls is fully charged (100%%). You can unplug it.", L"%ls \u306f\u5145\u96fb\u5b8c\u4e86\u3057\u307e\u3057\u305f\uff08100%%\uff09\u3002\u30b1\u30fc\u30d6\u30eb\u3092\u5916\u305b\u307e\u3059\u3002", L"%ls \ubc30\ud130\ub9ac\uac00 \uac00\ub4dd \ucc3c\uc2b5\ub2c8\ub2e4(100%%). \ucda9\uc804 \ucf00\uc774\ube14\uc744 \ubf51\uc544\ub3c4 \ub429\ub2c8\ub2e4.", L"%ls \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0437\u0430\u0440\u044f\u0436\u0435\u043d\u043e (100%%). \u041c\u043e\u0436\u043d\u043e \u043e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u043a\u0430\u0431\u0435\u043b\u044c." },
+    /* STR_FULL_BAT_TITLE_MULTI */
+    { L"\u591a\u53f0\u5916\u8bbe\u5df2\u5145\u6ee1\u7535", L"\u591a\u53f0\u5916\u8a2d\u5df2\u5145\u6eff\u96fb", L"Devices Fully Charged", L"\u8907\u6570\u30c7\u30d0\u30a4\u30b9\u304c\u5145\u96fb\u5b8c\u4e86", L"\uc5ec\ub7ec \uc7a5\uce58 \ucda9\uc804 \uc644\ub8cc", L"\u0423\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430 \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0437\u0430\u0440\u044f\u0436\u0435\u043d\u044b" },
+    /* STR_FULL_BAT_DEVS_AND_MORE_FMT */
+    { L" \u7b49 %u \u53f0\u8bbe\u5907\u5df2\u5145\u6ee1\u7535\u3002", L" \u7b49 %u \u53f0\u88dd\u7f6e\u5df2\u5145\u6eff\u96fb\u3002", L" and %u devices are fully charged.", L" \u4ed6 %u\u53f0\u304c\u5145\u96fb\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002", L" \uc678 %u\ub300\uac00 \ucda9\uc804 \uc644\ub8cc\ub418\uc5c8\uc2b5\ub2c8\ub2e4.", L" \u0438 \u0435\u0449\u0451 %u \u0443\u0441\u0442\u0440. \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0437\u0430\u0440\u044f\u0436\u0435\u043d\u044b." },
+    /* STR_FULL_BAT_DEVS_LOW_END */
+    { L" \u5df2\u5145\u6ee1\u7535\uff0c\u53ef\u62d4\u4e0b\u5145\u7535\u7ebf\u3002", L" \u5df2\u5145\u6eff\u96fb\uff0c\u53ef\u62d4\u4e0b\u5145\u96fb\u7dda\u3002", L" fully charged. You can unplug it.", L" \u5145\u96fb\u5b8c\u4e86\u3057\u307e\u3057\u305f\u3002\u30b1\u30fc\u30d6\u30eb\u3092\u5916\u305b\u307e\u3059\u3002", L" \ucda9\uc804\uc774 \uc644\ub8cc\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \ucf00\uc774\ube14\uc744 \ubf51\uc544\ub3c4 \ub429\ub2c8\ub2e4.", L" \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0437\u0430\u0440\u044f\u0436\u0435\u043d\u043e. \u041c\u043e\u0436\u043d\u043e \u043e\u0442\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u043a\u0430\u0431\u0435\u043b\u044c." },
+    /* STR_FULL_ALERT */
+    { L"\u5145\u6ee1\u7535\u63d0\u9192", L"\u5145\u6eff\u96fb\u63d0\u9192", L"Full charge alert", L"\u5145\u96fb\u5b8c\u4e86\u901a\u77e5", L"\ucda9\uc804 \uc644\ub8cc \uc54c\ub9bc", L"\u0423\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u043e \u043f\u043e\u043b\u043d\u043e\u043c \u0437\u0430\u0440\u044f\u0434\u0435" },
+    /* STR_FULL_ALERT_DESC */
+    { L"\u8bbe\u5907\u5145\u7535\u81f3 100% \u65f6\u63d0\u9192", L"\u88dd\u7f6e\u5145\u96fb\u81f3 100% \u6642\u63d0\u9192", L"Notify when a device finishes charging", L"\u30c7\u30d0\u30a4\u30b9\u306e\u5145\u96fb\u304c\u5b8c\u4e86\u3057\u305f\u3089\u901a\u77e5", L"\uc7a5\uce58 \ucda9\uc804\uc774 \uc644\ub8cc\ub418\uba74 \uc54c\ub9bc", L"\u0423\u0432\u0435\u0434\u043e\u043c\u043b\u044f\u0442\u044c, \u043a\u043e\u0433\u0434\u0430 \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u043e \u0437\u0430\u0440\u044f\u0434\u0438\u0442\u0441\u044f \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e" },
 };
 
 const wchar_t *Tr(StrId id) {
@@ -493,4 +520,4 @@ const wchar_t *Tr(StrId id) {
     return kStrings[idx][li];
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

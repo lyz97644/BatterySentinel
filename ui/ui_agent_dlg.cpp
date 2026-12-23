@@ -5,12 +5,12 @@
 #include "ui_i18n.h"
 #include "ui_menu.h"
 #include "ui_theme.h"
-#include "octans_agent_prompt.h"
-#include "octans_fb_fmt.h"
+#include "batterysentinel_agent_prompt.h"
+#include "batterysentinel_fb_fmt.h"
 #include <windowsx.h>
 #include <mmsystem.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 void DrawAgentGlyph(ID2D1RenderTarget *rt, ID2D1SolidColorBrush *brush, ID2D1StrokeStyle *stroke, float x, float y) {
     for (int sign = -1; sign <= 1; sign += 2) {
@@ -46,7 +46,7 @@ struct AgentPage {
     bool loading = false;
     wchar_t *prompt = nullptr;
     int chars = 0;
-    octans_agent_device_t devices[OCTANS_AGENT_MAX] = {};
+    batterysentinel_agent_device_t devices[BATTERYSENTINEL_AGENT_MAX] = {};
     D2D1_RECT_F rect[End] = {};
     int hover = None, pressed = None, focus = None;
     StrId message = STR_COUNT;
@@ -83,7 +83,7 @@ bool Resources() {
         if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                 reinterpret_cast<IUnknown **>(s.write.Put())))) return false;
         auto format = [&](ComPtr<IDWriteTextFormat> &f, float size, bool center) {
-            return CreateOctansTextFormat(s.write.Get(), size > 14 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_REGULAR,
+            return CreateBatterySentinelTextFormat(s.write.Get(), size > 14 ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_REGULAR,
                 size, center ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING,
                 DWRITE_FONT_STRETCH_NORMAL, true, f);
         };
@@ -130,7 +130,7 @@ void Animate() {
 int VisibleCards() { return page.count < 3 ? page.count : 3; }
 int TargetHeight() {
     if (page.step != Devices) return SummaryHeight;
-    return FormHeight + (VisibleCards()-1)*FoldedStride - (page.count == OCTANS_AGENT_MAX ? 46 : 0);
+    return FormHeight + (VisibleCards()-1)*FoldedStride - (page.count == BATTERYSENTINEL_AGENT_MAX ? 46 : 0);
 }
 bool Pending() { return page.step == Scanning && page.message == STR_AGENT_WAIT; }
 
@@ -138,9 +138,9 @@ bool Enabled(int id) {
     return page.rect[id].right && !(Pending() && (id == Scan || id == Again));
 }
 
-int MissingField(const octans_agent_device_t &d) {
-    if (!octans_agent_field(nullptr, d.brand)) return Brand;
-    return octans_agent_field(nullptr, d.model) ? None : Model;
+int MissingField(const batterysentinel_agent_device_t &d) {
+    if (!batterysentinel_agent_field(nullptr, d.brand)) return Brand;
+    return batterysentinel_agent_field(nullptr, d.model) ? None : Model;
 }
 
 void Paint(HDC dc) {
@@ -334,7 +334,7 @@ void Layout() {
         }
         float y = s.cards[s.index-s.first].top;
         r[Remove] = MakeRect(18,y+170,332,y+202);
-        if (s.count < OCTANS_AGENT_MAX) r[Add] = MakeRect(14,top,336,top+36);
+        if (s.count < BATTERYSENTINEL_AGENT_MAX) r[Add] = MakeRect(14,top,336,top+36);
         r[Brand] = MakeRect(24,y+63,134,y+95);
         r[Model] = MakeRect(143,y+63,326,y+95);
         s.track = MakeRect(23,y+127,327,y+157);
@@ -414,7 +414,7 @@ void ShowStep(Step step, StrId msg = STR_COUNT) {
 
 bool AppendDiagnostic(const char *report, size_t len) {
     auto &s = page;
-    if (!report || !len || len >= OCTANS_AGENT_REPORT_CAP || strlen(report) != len) return false;
+    if (!report || !len || len >= BATTERYSENTINEL_AGENT_REPORT_CAP || strlen(report) != len) return false;
     fb_diag_summary_t summary = {};
     fb_parse_diag_summary(report, &summary);
     size_t cap = len + 16384;
@@ -422,13 +422,13 @@ bool AppendDiagnostic(const char *report, size_t len) {
         if (report[i] == '\n' && (!i || report[i-1] != '\r')) ++cap;
     char *out = static_cast<char *>(HeapAlloc(GetProcessHeap(), 0, cap));
     if (!out) return false;
-    octans_textbuf_t tb;
-    octans_tb_init(&tb, out, cap, nullptr);
+    batterysentinel_textbuf_t tb;
+    batterysentinel_tb_init(&tb, out, cap, nullptr);
     auto lang = GetState().language;
     char code[48] = {};
     WideCharToMultiByte(CP_UTF8, 0, GetLanguageNativeName(lang), -1, code, sizeof(code), nullptr, nullptr);
-    bool ok = s.scanned ? octans_agent_append_report(&tb, report, s.scanned + 1)
-                        : octans_agent_prompt(&tb, s.devices, s.count, report, lang <= UI_LANG_ZH_TW, code);
+    bool ok = s.scanned ? batterysentinel_agent_append_report(&tb, report, s.scanned + 1)
+                        : batterysentinel_agent_prompt(&tb, s.devices, s.count, report, lang <= UI_LANG_ZH_TW, code);
     if (ok) {
         // Grow only while the user scans, keeping each previous device's entire report.
         size_t bytes = (s.chars + tb.len + 1) * sizeof(wchar_t);
@@ -459,9 +459,9 @@ void ScanNextDevice() {
         return;
     }
     const auto &device = s.devices[s.scanned];
-    octans_diag_request_t req = {};
+    batterysentinel_diag_request_t req = {};
     req.struct_size = sizeof(req);
-    req.kind = OCTANS_DIAG_AGENT_PROBE;
+    req.kind = BATTERYSENTINEL_DIAG_AGENT_PROBE;
     wcscpy_s(req.brand_hint, device.brand);
     wcscpy_s(req.model_hint, device.model);
     req.conn_hint = static_cast<uint8_t>(device.connection + 1);
@@ -719,7 +719,7 @@ void ShowAgentWindow(HMONITOR monitor) {
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpfnWndProc = WindowProc;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = L"OctansAgent";
+    wc.lpszClassName = L"BatterySentinelAgent";
     RegisterClassW(&wc);
     if (!monitor) monitor = MonitorFromPoint(POINT{}, MONITOR_DEFAULTTOPRIMARY);
     s.hwnd = CreateWindowExW(WS_EX_APPWINDOW, wc.lpszClassName, Tr(STR_AGENT_TITLE),
@@ -750,4 +750,4 @@ void AgentOnThemeChanged() {
 void AgentShutdown() {
     if (page.hwnd) DestroyWindow(page.hwnd);
 }
-} // namespace octans_ui
+} // namespace batterysentinel_ui

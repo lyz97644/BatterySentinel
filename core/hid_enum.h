@@ -1,5 +1,5 @@
-#ifndef OCTANS_HID_ENUM_H
-#define OCTANS_HID_ENUM_H
+#ifndef BATTERYSENTINEL_HID_ENUM_H
+#define BATTERYSENTINEL_HID_ENUM_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -8,9 +8,9 @@
 extern "C" {
 #endif
 
-#define OCTANS_MAX_HID_IFACES 128
+#define BATTERYSENTINEL_MAX_HID_IFACES 128
 
-typedef struct octans_hid_info {
+typedef struct batterysentinel_hid_info {
     wchar_t path[512];
     uint16_t vid;
     uint16_t pid;
@@ -32,34 +32,34 @@ typedef struct octans_hid_info {
     wchar_t product[64];
     wchar_t serial[64];
     char group_key[64];      /**< Physical device grouping key (strips mi_XX/colXX). */
-} octans_hid_info_t;
+} batterysentinel_hid_info_t;
 
-typedef struct octans_hid_topology {
+typedef struct batterysentinel_hid_topology {
     uint16_t parent_vid;
     uint16_t parent_pid;
     uint16_t parent_rev;
     uint32_t container_hash;
     int is_bluetooth;
     char bus[12];
-} octans_hid_topology_t;
+} batterysentinel_hid_topology_t;
 
 /** Enumerate currently present HID device interfaces safely (uses dwDesiredAccess=0). */
-size_t octans_hid_enumerate(octans_hid_info_t *out, size_t max_count);
+size_t batterysentinel_hid_enumerate(batterysentinel_hid_info_t *out, size_t max_count);
 
 /** complete is false on partial enumeration, cancellation or capacity overflow. */
-size_t octans_hid_enumerate_checked(octans_hid_info_t *out, size_t max_count, int *complete);
+size_t batterysentinel_hid_enumerate_checked(batterysentinel_hid_info_t *out, size_t max_count, int *complete);
 
 /** Resolve privacy-safe physical topology metadata. No device path is returned. */
-int octans_hid_query_topology(const wchar_t *path, octans_hid_topology_t *out);
+int batterysentinel_hid_query_topology(const wchar_t *path, batterysentinel_hid_topology_t *out);
 
 /** Return 1 if (usage_page, usage) is an OS-exclusive top-level collection. */
-int octans_hid_is_exclusive_usage(uint16_t usage_page, uint16_t usage);
+int batterysentinel_hid_is_exclusive_usage(uint16_t usage_page, uint16_t usage);
 
 /** Convert wide string to UTF-8 safely (always NUL-terminated). */
-void octans_wide_to_utf8(const wchar_t *src, char *dst, size_t dst_cap);
+void batterysentinel_wide_to_utf8(const wchar_t *src, char *dst, size_t dst_cap);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* OCTANS_HID_ENUM_H */
+#endif /* BATTERYSENTINEL_HID_ENUM_H */

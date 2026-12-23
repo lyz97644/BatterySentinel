@@ -2,7 +2,7 @@
 #include <dwrite_3.h>
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 struct FontEngine {
     bool initialized = false;
@@ -195,7 +195,7 @@ void FontsShutdown() {
     g_fonts.initialized = false;
 }
 
-bool CreateOctansTextFormat(
+bool CreateBatterySentinelTextFormat(
     IDWriteFactory *dwrite,
     DWRITE_FONT_WEIGHT weight,
     float font_size,
@@ -257,7 +257,7 @@ bool CreateOctansTextFormat(
     return true;
 }
 
-bool CreateOctansDigitFormat(
+bool CreateBatterySentinelDigitFormat(
     IDWriteFactory *dwrite,
     DWRITE_FONT_WEIGHT weight,
     float font_size,
@@ -386,4 +386,4 @@ const wchar_t *GetEditControlFontFamilyForText(const wchar_t *text) {
     return g_fonts.loaded_anthropic_gdi ? L"Anthropic Serif Web Text" : L"Segoe UI";
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

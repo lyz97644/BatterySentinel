@@ -1,5 +1,5 @@
-#ifndef OCTANS_FB_FMT_H
-#define OCTANS_FB_FMT_H
+#ifndef BATTERYSENTINEL_FB_FMT_H
+#define BATTERYSENTINEL_FB_FMT_H
 
 /*
  * Pure, allocation-free formatting helpers shared by the feedback UI, the
@@ -206,8 +206,8 @@ static inline int fb_parse_diag_summary(const char *report, fb_diag_summary_t *o
     out->bytes = strlen(report);
     const char *eol = strchr(report, '\n');
     size_t line_len = eol ? (size_t)(eol - report) : strlen(report);
-    if (line_len < 18u || (strncmp(report, "#OCTANS-DIAG v1 ", 16u) != 0 &&
-                          strncmp(report, "#OCTANS-DIAG v2 ", 16u) != 0)) return -1;
+    if (line_len < 18u || (strncmp(report, "#BATTERYSENTINEL-DIAG v1 ", sizeof("#BATTERYSENTINEL-DIAG v1 ")-1u) != 0 &&
+                          strncmp(report, "#BATTERYSENTINEL-DIAG v2 ", sizeof("#BATTERYSENTINEL-DIAG v2 ")-1u) != 0)) return -1;
 
     const char *p = NULL;
     if ((p = fb_find_token(report, " ifaces=", 8u)) != NULL) out->ifaces = (size_t)strtoull(p, NULL, 10);
@@ -372,7 +372,7 @@ static inline int fb_build_github_url(int kind,
     if (kind == 2 && (!idea_title || !idea_title[strspn(idea_title, " \t\r\n")] ||
                       strpbrk(idea_title, "\r\n"))) return -1;
 
-    static const char base[] = "https://github.com/s0ng1v/Octans/issues/new?";
+    static const char base[] = "https://github.com/BatterySentinel/BatterySentinel/issues/new?";
     const char *prefix = kind == 0 ? "template=device_request.yml&title=" : "title=";
     const char *tag = kind == 0 ? "[Device] " : (kind == 1 ? "[Bug] " : "[Idea] ");
     if (!brand) brand = "";
@@ -448,4 +448,4 @@ static inline int fb_rate_limited(uint64_t last_unix, int count_today,
 }
 #endif
 
-#endif /* OCTANS_FB_FMT_H */
+#endif /* BATTERYSENTINEL_FB_FMT_H */

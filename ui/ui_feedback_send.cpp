@@ -1,8 +1,8 @@
 #include "ui_feedback_send.h"
 #include "ui_updater.h"
-#include "octans_version.h"
-#include "octans_fb_fmt.h"
-#include "octans_fb_hmac_win.h"
+#include "batterysentinel_version.h"
+#include "batterysentinel_fb_fmt.h"
+#include "batterysentinel_fb_hmac_win.h"
 
 #include <shellapi.h>
 #include <stdarg.h>
@@ -12,18 +12,18 @@
 #include <wchar.h>
 
 #if defined(__has_include)
-#  if __has_include("octans_fb_blob.h")
-#    include "octans_fb_blob.h"
+#  if __has_include("batterysentinel_fb_blob.h")
+#    include "batterysentinel_fb_blob.h"
 #  endif
 #endif
 
-#ifndef OCTANS_FB_BLOB_GENERATED
+#ifndef BATTERYSENTINEL_FB_BLOB_GENERATED
 static const unsigned char kFbBlob[] = { 0 };
 static const unsigned int kFbBlobLen = 0;
 static const unsigned char kFbBlobKey = 0;
 #endif
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static bool g_dry_run = false;
 static bool g_remote_off = false;
@@ -69,10 +69,10 @@ static void GetFeedbackIni(wchar_t out[MAX_PATH]) {
     wchar_t appdata[MAX_PATH] = {};
     DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
     if (n > 0 && n < MAX_PATH - 32) {
-        _snwprintf(out, MAX_PATH - 1, L"%ls\\Octans\\config.ini", appdata);
+        _snwprintf(out, MAX_PATH - 1, L"%ls\\BatterySentinel\\config.ini", appdata);
         out[MAX_PATH - 1] = L'\0';
     } else {
-        wcscpy(out, L"octans.ini");
+        wcscpy(out, L"batterysentinel.ini");
     }
 }
 
@@ -154,7 +154,7 @@ static bool FeishuSign(uint64_t timestamp, char out[64]) {
     if (kn <= 0 || (size_t)kn >= sizeof(key)) return false;
 
     unsigned char mac[32] = {};
-    if (!octans_hmac_sha256(key, (size_t)kn, (const unsigned char *)"", 0, mac)) return false;
+    if (!batterysentinel_hmac_sha256(key, (size_t)kn, (const unsigned char *)"", 0, mac)) return false;
     fb_base64_encode(mac, sizeof(mac), out, 64);
     return out[0] != '\0';
 }
@@ -369,8 +369,8 @@ static bool JsonStringAfter(const char *json, const char *key, char *out, size_t
 
 static bool RefreshRemoteCredentials() {
     static const wchar_t *kUrls[2] = {
-        L"https://raw.atomgit.com/gcw_dkdsv0bD/Octans/raw/main/latest.json",
-        L"https://raw.githubusercontent.com/s0ng1v/Octans/main/latest.json"
+        L"https://raw.atomgit.com/BatterySentinel/BatterySentinel/raw/main/latest.json",
+        L"https://raw.githubusercontent.com/BatterySentinel/BatterySentinel/main/latest.json"
     };
     char *json = (char *)HeapAlloc(GetProcessHeap(), 0, 32768);
     if (!json) return false;
@@ -408,7 +408,7 @@ static void DryRunWrite(int index, const char *body, size_t len) {
     DWORD n = GetTempPathW(MAX_PATH, temp);
     if (n == 0 || n >= MAX_PATH) return;
     wchar_t dir[MAX_PATH] = {};
-    _snwprintf(dir, MAX_PATH - 1, L"%lsOctans", temp);
+    _snwprintf(dir, MAX_PATH - 1, L"%lsBatterySentinel", temp);
     dir[MAX_PATH - 1] = L'\0';
     CreateDirectoryW(dir, nullptr);
     wchar_t path[MAX_PATH] = {};
@@ -487,7 +487,7 @@ static int SendAll(FbJob *job, char ticket[16]) {
     double kb = (double)(job->report_len) / 1024.0;
     if (job->form.kind == 2) {
         snprintf(summary_text, sizeof(summary_text), "工单 %s · v%s · %s\n%s建议：%s",
-                 ticket, OCTANS_VERSION_STR, os_short, contact_line, desc);
+                 ticket, BATTERYSENTINEL_VERSION_STR, os_short, contact_line, desc);
     } else {
         snprintf(summary_text, sizeof(summary_text),
              "工单 %s · v%s · %s\n"
@@ -496,7 +496,7 @@ static int SendAll(FbJob *job, char ticket[16]) {
              "%s"
              "描述：%s\n"
              "诊断：%s",
-             ticket, OCTANS_VERSION_STR, os_short, recognized, contact_line, desc,
+             ticket, BATTERYSENTINEL_VERSION_STR, os_short, recognized, contact_line, desc,
              job->report_len > 0 ? "" : "无");
     }
     if (job->report_len > 0) {
@@ -665,7 +665,7 @@ bool FeedbackBuildGithubUrl(const FbForm &form, char *url, size_t cap, int *stat
     char os_short[64] = {};
     OsShortUtf8(os_short, sizeof(os_short));
     char env[160];
-    snprintf(env, sizeof(env), "Octans v%s / %s", OCTANS_VERSION_STR, os_short);
+    snprintf(env, sizeof(env), "BatterySentinel v%s / %s", BATTERYSENTINEL_VERSION_STR, os_short);
 
     int rc = fb_build_github_url(form.kind, brand, model, fb_github_connection_label(form.conn),
                                  form.official_battery_visible, title, desc, env, url, cap);
@@ -683,4 +683,4 @@ bool FeedbackOpenGithub(const char *url) {
     return (INT_PTR)inst > 32;
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

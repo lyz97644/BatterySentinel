@@ -45,7 +45,7 @@ static int payload_all_zero(const uint8_t *buf, size_t len) {
     return 1;
 }
 
-int octans_hid_read_std_battery(octans_hid_dev_t *dev,
+int batterysentinel_hid_read_std_battery(batterysentinel_hid_dev_t *dev,
                                 int *out_percent,
                                 int *out_signal,
                                 uint16_t *out_usage_page,
@@ -79,7 +79,7 @@ int octans_hid_read_std_battery(octans_hid_dev_t *dev,
             uint8_t report[512];
             size_t rlen = dev->feature_len;
             if (rlen > sizeof(report)) rlen = sizeof(report);
-            if (octans_hid_get_feature(dev, c->ReportID, report, rlen) < 0) continue;
+            if (batterysentinel_hid_get_feature(dev, c->ReportID, report, rlen) < 0) continue;
 
             ULONG val = 0;
             NTSTATUS st = HidP_GetUsageValue(
@@ -111,7 +111,7 @@ int octans_hid_read_std_battery(octans_hid_dev_t *dev,
     return found_battery ? 0 : -1;
 }
 
-void octans_hid_dump_caps_tb(octans_hid_dev_t *dev, octans_textbuf_t *tb) {
+void batterysentinel_hid_dump_caps_tb(batterysentinel_hid_dev_t *dev, batterysentinel_textbuf_t *tb) {
     if (!dev || !dev->preparsed || !tb) return;
 
     static const struct {
@@ -135,7 +135,7 @@ void octans_hid_dump_caps_tb(octans_hid_dev_t *dev, octans_textbuf_t *tb) {
                     const HIDP_VALUE_CAPS *c = &caps[i];
                     uint16_t umin = c->IsRange ? c->Range.UsageMin : c->NotRange.Usage;
                     uint16_t umax = c->IsRange ? c->Range.UsageMax : c->NotRange.Usage;
-                    octans_tb_printf(tb,
+                    batterysentinel_tb_printf(tb,
                             "    %s cap: rid=0x%02X up=0x%04X u=0x%04X..0x%04X bits=%u cnt=%u lmin=%ld lmax=%ld\n",
                             types[t].label,
                             (unsigned)c->ReportID,
@@ -147,7 +147,7 @@ void octans_hid_dump_caps_tb(octans_hid_dev_t *dev, octans_textbuf_t *tb) {
                             (long)c->LogicalMin,
                             (long)c->LogicalMax);
                 }
-            } else octans_tb_printf(tb, "    %s value caps unavailable count=%u\n", types[t].label, cnt);
+            } else batterysentinel_tb_printf(tb, "    %s value caps unavailable count=%u\n", types[t].label, cnt);
             if (caps) HeapFree(GetProcessHeap(), 0, caps);
         }
 
@@ -162,7 +162,7 @@ void octans_hid_dump_caps_tb(octans_hid_dev_t *dev, octans_textbuf_t *tb) {
                     const HIDP_BUTTON_CAPS *b = &bcaps[i];
                     uint16_t umin = b->IsRange ? b->Range.UsageMin : b->NotRange.Usage;
                     uint16_t umax = b->IsRange ? b->Range.UsageMax : b->NotRange.Usage;
-                    octans_tb_printf(tb,
+                    batterysentinel_tb_printf(tb,
                             "    %s btn: rid=0x%02X up=0x%04X u=0x%04X..0x%04X\n",
                             types[t].label,
                             (unsigned)b->ReportID,
@@ -170,20 +170,20 @@ void octans_hid_dump_caps_tb(octans_hid_dev_t *dev, octans_textbuf_t *tb) {
                             (unsigned)umin,
                             (unsigned)umax);
                 }
-            } else octans_tb_printf(tb, "    %s button caps unavailable count=%u\n", types[t].label, bcnt);
+            } else batterysentinel_tb_printf(tb, "    %s button caps unavailable count=%u\n", types[t].label, bcnt);
             if (bcaps) HeapFree(GetProcessHeap(), 0, bcaps);
         }
     }
 }
 
-void octans_hid_dump_caps(octans_hid_dev_t *dev, FILE *out) {
+void batterysentinel_hid_dump_caps(batterysentinel_hid_dev_t *dev, FILE *out) {
     if (!dev || !dev->preparsed || !out) return;
-    octans_textbuf_t tb;
-    octans_tb_init(&tb, NULL, 0, out);
-    octans_hid_dump_caps_tb(dev, &tb);
+    batterysentinel_textbuf_t tb;
+    batterysentinel_tb_init(&tb, NULL, 0, out);
+    batterysentinel_hid_dump_caps_tb(dev, &tb);
 }
 
-size_t octans_hid_collect_feature_rids(octans_hid_dev_t *dev, uint8_t *out_rids, size_t max_rids) {
+size_t batterysentinel_hid_collect_feature_rids(batterysentinel_hid_dev_t *dev, uint8_t *out_rids, size_t max_rids) {
     if (!out_rids || max_rids == 0) return 0;
     size_t count = 0;
     out_rids[count++] = 0x00u;
@@ -226,7 +226,7 @@ size_t octans_hid_collect_feature_rids(octans_hid_dev_t *dev, uint8_t *out_rids,
     return count;
 }
 
-size_t octans_hid_collect_output_rids(octans_hid_dev_t *dev, uint8_t *out_rids, size_t max_rids) {
+size_t batterysentinel_hid_collect_output_rids(batterysentinel_hid_dev_t *dev, uint8_t *out_rids, size_t max_rids) {
     if (!out_rids || max_rids == 0) return 0;
     size_t count = 0;
     if (dev && dev->preparsed) {

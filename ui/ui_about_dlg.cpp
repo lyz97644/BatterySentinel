@@ -6,10 +6,10 @@
 #include "ui_brand.h"
 #include "ui_fonts.h"
 #include "ui_glyphs.h"
-#include "octans_version.h"
+#include "batterysentinel_version.h"
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT WM_ABOUT_CHECK_DONE = WM_APP + 30;
 static constexpr UINT WM_ABOUT_DL_PROG    = WM_APP + 31;
@@ -221,7 +221,7 @@ static bool EnsureAboutResources(AboutState &st) {
             return false;
         }
         auto mk = [&](ComPtr<IDWriteTextFormat> &out, DWRITE_FONT_WEIGHT w, float sz, DWRITE_TEXT_ALIGNMENT al, bool ell) {
-            CreateOctansTextFormat(st.dwrite.Get(), w, sz, al, DWRITE_FONT_STRETCH_NORMAL, ell, out);
+            CreateBatterySentinelTextFormat(st.dwrite.Get(), w, sz, al, DWRITE_FONT_STRETCH_NORMAL, ell, out);
         };
         mk(st.fmt_meta,        DWRITE_FONT_WEIGHT_REGULAR, 11.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  false);
         mk(st.fmt_status,      DWRITE_FONT_WEIGHT_REGULAR, 12.6f, DWRITE_TEXT_ALIGNMENT_CENTER,  true);
@@ -550,6 +550,10 @@ static void DrawDeterminateProgressBar(
 }
 
 static const wchar_t *GetPrimaryBtnLabel(const AboutState &st) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+    (void)st;
+    return L"\u5173\u95ed";  /* Private build: no update UI. */
+#else
     switch (st.phase) {
         case ABOUT_CHECKING:    return Tr(STR_ABOUT_BTN_CHECKING);
         case ABOUT_AVAILABLE:   return Tr(STR_ABOUT_BTN_UPDATE_NOW);
@@ -558,6 +562,7 @@ static const wchar_t *GetPrimaryBtnLabel(const AboutState &st) {
         case ABOUT_INSTALLING:  return Tr(STR_ABOUT_BTN_INSTALLING);
         default:                return Tr(STR_ABOUT_BTN_CHECK);
     }
+#endif
 }
 
 static const wchar_t *GetSecondaryBtnLabel(const AboutState &st) {
@@ -842,7 +847,7 @@ static void RenderAboutToDC(AboutState &st, HDC target_dc, const RECT *override_
             /* Top-right close icon */
             DrawCloseButtonD2D(st, rt, b.Get());
 
-            /* Centered single Octans 'O' emblem with soft radial halo (no duplicate wordmark) */
+            /* Centered single BatterySentinel 'O' emblem with soft radial halo (no duplicate wordmark) */
             float cx = st.logical_w * 0.5f;
             float logo_cy = 43.0f;
             {
@@ -860,12 +865,12 @@ static void RenderAboutToDC(AboutState &st, HDC target_dc, const RECT *override_
                     }
                 }
             }
-            DrawOctansLogo(st.d2d_factory.Get(), rt, cx, logo_cy, 20.5f, st.is_dark, false, 1.0f, 1.0f);
+            DrawBatterySentinelLogo(st.d2d_factory.Get(), rt, cx, logo_cy, 20.5f, st.is_dark, false, 1.0f, 1.0f);
 
             /* Version / Author / License metadata line */
             b->SetColor(pal.text_secondary);
             wchar_t meta1[96] = {};
-            _snwprintf(meta1, 95, Tr(STR_ABOUT_META_FMT), OCTANS_VERSION_WSTR);
+            _snwprintf(meta1, 95, Tr(STR_ABOUT_META_FMT), BATTERYSENTINEL_VERSION_WSTR);
             meta1[95] = L'\0';
             rt->DrawText(meta1, static_cast<UINT32>(wcslen(meta1)), st.fmt_meta.Get(),
                          MakeRect(20.0f, 73.0f, st.logical_w - 20.0f, 92.0f), b.Get());
@@ -1121,7 +1126,7 @@ static bool TakeResult(AboutState &st, LPARAM id, bool install, WPARAM &ok) {
 }
 
 static void OpenReleasePage(const AboutState &st) {
-    const wchar_t *url = st.upd.page_cn[0] ? st.upd.page_cn : L"https://github.com/s0ng1v/Octans/releases/latest";
+    const wchar_t *url = st.upd.page_cn[0] ? st.upd.page_cn : L"https://github.com/BatterySentinel/BatterySentinel/releases/latest";
     if (!st.upd.used_cn_mirror && st.upd.page_global[0]) {
         url = st.upd.page_global;
     }
@@ -1138,11 +1143,16 @@ static void TriggerAboutButtonAction(AboutState &st, int btn_id) {
         if (st.phase == ABOUT_AVAILABLE || st.phase == ABOUT_ERROR) {
             OpenReleasePage(st);
         } else {
-            ShellExecuteW(nullptr, L"open", L"https://github.com/s0ng1v/Octans", nullptr, nullptr, SW_SHOWNORMAL);
+            ShellExecuteW(nullptr, L"open", L"https://github.com/BatterySentinel/BatterySentinel", nullptr, nullptr, SW_SHOWNORMAL);
         }
         return;
     }
     if (btn_id == BTN_PRIMARY) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+        st.done = true;
+        if (st.hwnd) PostMessageW(st.hwnd, WM_NULL, 0, 0);
+        return;
+#else
         if (IsPrimaryBusy(st)) return;
         bool install = st.phase == ABOUT_AVAILABLE;
         st.phase = ABOUT_CHECKING;
@@ -1159,6 +1169,7 @@ static void TriggerAboutButtonAction(AboutState &st, int btn_id) {
         }
         UpdateAboutLayoutForPhase(st, true);
         RepaintAbout(st);
+#endif
     }
 }
 
@@ -1228,7 +1239,7 @@ static LRESULT CALLBACK AboutSheetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
                         st->notes_scroll_y = 0.0f;
                         wchar_t vw[32] = {};
                         MultiByteToWideChar(CP_UTF8, 0, st->upd.latest_version, -1, vw, 32);
-                        _snwprintf(st->status_line, 159, Tr(STR_ABOUT_FOUND_VER_FMT), vw, OCTANS_VERSION_WSTR);
+                        _snwprintf(st->status_line, 159, Tr(STR_ABOUT_FOUND_VER_FMT), vw, BATTERYSENTINEL_VERSION_WSTR);
                         if (st->upd.release_notes[0]) {
                             wcsncpy(st->detail_line, st->upd.release_notes, 255);
                         } else {
@@ -1237,7 +1248,7 @@ static LRESULT CALLBACK AboutSheetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
                     } else {
                         st->phase = ABOUT_UP_TO_DATE;
                         wcsncpy(st->status_line, Tr(STR_ABOUT_UP_TO_DATE), 159);
-                        _snwprintf(st->detail_line, 255, Tr(STR_ABOUT_UP_TO_DATE_DETAIL_FMT), OCTANS_VERSION_WSTR);
+                        _snwprintf(st->detail_line, 255, Tr(STR_ABOUT_UP_TO_DATE_DETAIL_FMT), BATTERYSENTINEL_VERSION_WSTR);
                     }
                 } else {
                     st->phase = ABOUT_ERROR;
@@ -1445,7 +1456,7 @@ static LRESULT CALLBACK AboutSheetProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 }
 
 bool ShowAboutDialog(HWND owner, bool is_dark, const UpdateInfo *prefetched_update) {
-    static const wchar_t *kClassName = L"OctansAboutSheetWnd";
+    static const wchar_t *kClassName = L"BatterySentinelAboutSheetWnd";
     static bool registered = false;
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -1468,12 +1479,12 @@ bool ShowAboutDialog(HWND owner, bool is_dark, const UpdateInfo *prefetched_upda
     float scale = static_cast<float>(st.dpi) / 96.0f;
 
     if (prefetched_update && prefetched_update->has_update &&
-        CompareSemver(prefetched_update->latest_version, OCTANS_VERSION_STR) > 0) {
+        CompareSemver(prefetched_update->latest_version, BATTERYSENTINEL_VERSION_STR) > 0) {
         st.upd = *prefetched_update;
         st.phase = ABOUT_AVAILABLE;
         wchar_t vw[32] = {};
         MultiByteToWideChar(CP_UTF8, 0, st.upd.latest_version, -1, vw, 32);
-        _snwprintf(st.status_line, 159, Tr(STR_ABOUT_FOUND_VER_FMT), vw, OCTANS_VERSION_WSTR);
+        _snwprintf(st.status_line, 159, Tr(STR_ABOUT_FOUND_VER_FMT), vw, BATTERYSENTINEL_VERSION_WSTR);
         if (st.upd.release_notes[0]) {
             wcsncpy(st.detail_line, st.upd.release_notes, 255);
         } else {
@@ -1481,11 +1492,15 @@ bool ShowAboutDialog(HWND owner, bool is_dark, const UpdateInfo *prefetched_upda
         }
     } else {
         wcsncpy(st.status_line, Tr(STR_ABOUT_TAGLINE), 159);
+#ifdef BATTERYSENTINEL_NO_UPDATER
+        wcsncpy(st.detail_line, L"\u79c1\u4eba\u7248\u672c\uff0c\u65e0\u66f4\u65b0\u529f\u80fd", 255);
+#else
         if (GetState().auto_check_updates) {
             wcsncpy(st.detail_line, Tr(STR_ABOUT_DETAIL_AUTO), 255);
         } else {
             wcsncpy(st.detail_line, Tr(STR_ABOUT_DETAIL_MANUAL), 255);
         }
+#endif
     }
 
     UpdateAboutLayoutForPhase(st, false);
@@ -1580,4 +1595,4 @@ bool ShowAboutDialog(HWND owner, bool is_dark, const UpdateInfo *prefetched_upda
     return launched;
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

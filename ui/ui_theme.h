@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_THEME_H
-#define OCTANS_UI_THEME_H
+#ifndef BATTERYSENTINEL_UI_THEME_H
+#define BATTERYSENTINEL_UI_THEME_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 struct ThemePalette {
     bool is_dark;
@@ -30,7 +30,7 @@ struct ThemePalette {
     D2D1_COLOR_F text_secondary;
     D2D1_COLOR_F text_muted;
 
-    /* Unified battery semantic tokens shared across Octans / Nebula / Pulsar */
+    /* Unified battery semantic tokens shared across BatterySentinel / Nebula / Pulsar */
     D2D1_COLOR_F ring_track;
     D2D1_COLOR_F ring_normal;       /* >40%:  #34C759 / #30D158 */
     D2D1_COLOR_F ring_mid;          /* 21-40%: #FF9500 / #FF9F0A */
@@ -67,12 +67,12 @@ struct LiquidGradientColors {
 };
 
 /* Semantic accent color for a given device view and display style. */
-D2D1_COLOR_F GetDeviceAccentColor(const octans_device_view_t &dev, const ThemePalette &pal, TrayStyle style = TRAY_STYLE_OCTANS);
-/* Translucent 3-stop liquid gradient + back-wave palette for Octans (default liquid) style. */
-LiquidGradientColors GetDeviceLiquidColors(const octans_device_view_t &dev, const ThemePalette &pal);
+D2D1_COLOR_F GetDeviceAccentColor(const batterysentinel_device_view_t &dev, const ThemePalette &pal, TrayStyle style = TRAY_STYLE_BATTERYSENTINEL);
+/* Translucent 3-stop liquid gradient + back-wave palette for BatterySentinel (default liquid) style. */
+LiquidGradientColors GetDeviceLiquidColors(const batterysentinel_device_view_t &dev, const ThemePalette &pal);
 
 /* True if device is sleeping or offline. */
-bool IsDeviceMuted(const octans_device_view_t &dev);
+bool IsDeviceMuted(const batterysentinel_device_view_t &dev);
 
 /* Apply Win11 DWM rounded corners, immersive dark mode, and Transient Acrylic backdrop.
  * Returns true if native system backdrop was accepted by DWM. */
@@ -82,6 +82,6 @@ bool ApplyWin11Backdrop(HWND hwnd, bool is_dark);
  * the card with pure per-pixel transparency (zero lingering Acrylic rectangle). */
 void ClearWin11BackdropForExit(HWND hwnd);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_THEME_H */
+#endif /* BATTERYSENTINEL_UI_THEME_H */

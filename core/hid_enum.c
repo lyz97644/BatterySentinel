@@ -98,7 +98,7 @@ static void query_hid_string(HANDLE h,
 
 static void build_group_key(const wchar_t *path, char *out, size_t out_cap) {
     char utf8[512];
-    octans_wide_to_utf8(path, utf8, sizeof(utf8));
+    batterysentinel_wide_to_utf8(path, utf8, sizeof(utf8));
     for (size_t i = 0; utf8[i]; ++i) {
         utf8[i] = (char)tolower((unsigned char)utf8[i]);
     }
@@ -209,7 +209,7 @@ static int get_iface_prop(const wchar_t *path, const DEVPROPKEY *key, DEVPROPTYP
     return (cr == CR_SUCCESS) ? 0 : -1;
 }
 
-int octans_hid_query_topology(const wchar_t *path, octans_hid_topology_t *out) {
+int batterysentinel_hid_query_topology(const wchar_t *path, batterysentinel_hid_topology_t *out) {
     if (!out) return -1;
     memset(out, 0, sizeof(*out));
     strcpy(out->bus, "unknown");
@@ -269,7 +269,7 @@ int octans_hid_query_topology(const wchar_t *path, octans_hid_topology_t *out) {
     if (!out->container_hash) {
         /* Last-resort stable grouping without exposing the raw path. */
         char key[512];
-        octans_wide_to_utf8(path, key, sizeof(key));
+        batterysentinel_wide_to_utf8(path, key, sizeof(key));
         for (size_t i = 0; key[i]; ++i) {
             if (key[i] == '#' || key[i] == '&') key[i] = '|';
         }
@@ -289,7 +289,7 @@ static void append_group_key_tag(char *out, size_t out_cap, uint32_t usb_hash) {
     memcpy(out + cur_len, tag, tlen + 1u);
 }
 
-int octans_hid_is_exclusive_usage(uint16_t usage_page, uint16_t usage) {
+int batterysentinel_hid_is_exclusive_usage(uint16_t usage_page, uint16_t usage) {
     if (usage_page == 0x0001) {
         return usage == 0x0001 || usage == 0x0002 || usage == 0x0006 || usage == 0x0007;
     }
@@ -299,7 +299,7 @@ int octans_hid_is_exclusive_usage(uint16_t usage_page, uint16_t usage) {
     return 0;
 }
 
-void octans_wide_to_utf8(const wchar_t *src, char *dst, size_t dst_cap) {
+void batterysentinel_wide_to_utf8(const wchar_t *src, char *dst, size_t dst_cap) {
     if (!dst || dst_cap == 0) return;
     dst[0] = '\0';
     if (!src || !src[0]) return;
@@ -309,7 +309,7 @@ void octans_wide_to_utf8(const wchar_t *src, char *dst, size_t dst_cap) {
     }
 }
 
-static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, octans_hid_info_t *info) {
+static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, batterysentinel_hid_info_t *info) {
     memset(info, 0, sizeof(*info));
     wcsncpy(info->path, path, 511);
     info->path[511] = L'\0';
@@ -337,7 +337,7 @@ static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, octans
         }
     }
 
-    if (octans_hid_paused()) return;
+    if (batterysentinel_hid_paused()) return;
     /* Always open with dwDesiredAccess = 0 during enumeration (zero-interference). */
     HANDLE h = CreateFileW(path,
                            0,
@@ -360,7 +360,7 @@ static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, octans
         info->version = attrs.VersionNumber;
     }
 
-    if (octans_hid_paused()) { CloseHandle(h); return; }
+    if (batterysentinel_hid_paused()) { CloseHandle(h); return; }
     query_hid_string(h, HidD_GetProductString, info->product, 64);
     query_hid_string(h, HidD_GetManufacturerString, info->manufacturer, 64);
     query_hid_string(h, HidD_GetSerialNumberString, info->serial, 64);
@@ -378,7 +378,7 @@ static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, octans
             info->num_input_value_caps = caps.NumberInputValueCaps;
             info->num_output_value_caps = caps.NumberOutputValueCaps;
             info->num_feature_value_caps = caps.NumberFeatureValueCaps;
-            info->is_system_exclusive = octans_hid_is_exclusive_usage(caps.UsagePage, caps.Usage);
+            info->is_system_exclusive = batterysentinel_hid_is_exclusive_usage(caps.UsagePage, caps.Usage);
         }
         HidD_FreePreparsedData(preparsed);
     }
@@ -386,12 +386,12 @@ static void probe_single_interface(const wchar_t *path, DEVINST dev_inst, octans
     CloseHandle(h);
 }
 
-size_t octans_hid_enumerate(octans_hid_info_t *out, size_t max_count) {
+size_t batterysentinel_hid_enumerate(batterysentinel_hid_info_t *out, size_t max_count) {
     int complete;
-    return octans_hid_enumerate_checked(out, max_count, &complete);
+    return batterysentinel_hid_enumerate_checked(out, max_count, &complete);
 }
 
-size_t octans_hid_enumerate_checked(octans_hid_info_t *out, size_t max_count, int *complete) {
+size_t batterysentinel_hid_enumerate_checked(batterysentinel_hid_info_t *out, size_t max_count, int *complete) {
     *complete = 0;
     if (!out || max_count == 0) return 0;
     int failed = 0;
@@ -410,7 +410,7 @@ size_t octans_hid_enumerate_checked(octans_hid_info_t *out, size_t max_count, in
     SP_DEVICE_INTERFACE_DATA iface_data;
     uint8_t detail_buf[2048];
 
-    while (!octans_hid_paused()) {
+    while (!batterysentinel_hid_paused()) {
         memset(&iface_data, 0, sizeof(iface_data));
         iface_data.cbSize = sizeof(SP_DEVICE_INTERFACE_DATA);
         if (!SetupDiEnumDeviceInterfaces(dev_info, NULL, &hid_guid, index, &iface_data)) {

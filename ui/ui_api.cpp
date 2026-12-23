@@ -3,21 +3,20 @@
 #include "ui_theme.h"
 #include "ui_fonts.h"
 #include "ui_tray.h"
+#include "ui_toast.h"
 #include "ui_taskbar.h"
 #include "ui_panel.h"
 #include "ui_menu.h"
 #include "ui_rename_dlg.h"
 #include "ui_about_dlg.h"
-#include "ui_feedback_dlg.h"
-#include "ui_agent_dlg.h"
 #include "ui_diagnostics.h"
-#include "octans_capture.h"
+#include "batterysentinel_capture.h"
 #include "ui_updater.h"
-#include "octans_version.h"
+#include "batterysentinel_version.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static UiState g_state;
 static UINT g_msg_taskbar_created = 0;
@@ -30,7 +29,7 @@ static constexpr UINT_PTR TIMER_SCAN_WATCHDOG     = 7;
 static constexpr UINT_PTR TIMER_TASKBAR_REFRESH   = 8;
 static constexpr UINT_PTR TIMER_DIAG_SETTLE       = 9;
 static constexpr uint64_t kAutoUpdateIntervalSec = 86400ULL;
-static octans_device_view_t g_deferred_devices[OCTANS_SNAPSHOT_CAP] = {};
+static batterysentinel_device_view_t g_deferred_devices[BATTERYSENTINEL_SNAPSHOT_CAP] = {};
 static size_t g_deferred_count = 0;
 static bool g_has_deferred = false;
 
@@ -89,13 +88,13 @@ static void GetUiIniPath(wchar_t out_dir[MAX_PATH], wchar_t out_ini[MAX_PATH]) {
     wchar_t appdata[MAX_PATH] = {};
     DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
     if (n > 0 && n < MAX_PATH - 32) {
-        _snwprintf(out_dir, MAX_PATH - 1, L"%ls\\Octans", appdata);
+        _snwprintf(out_dir, MAX_PATH - 1, L"%ls\\BatterySentinel", appdata);
         out_dir[MAX_PATH - 1] = L'\0';
-        _snwprintf(out_ini, MAX_PATH - 1, L"%ls\\Octans\\config.ini", appdata);
+        _snwprintf(out_ini, MAX_PATH - 1, L"%ls\\BatterySentinel\\config.ini", appdata);
         out_ini[MAX_PATH - 1] = L'\0';
     } else {
         out_dir[0] = L'\0';
-        wcscpy(out_ini, L"octans.ini");
+        wcscpy(out_ini, L"batterysentinel.ini");
     }
 }
 
@@ -267,11 +266,24 @@ static void LoadUiConfig() {
     if (poll_interval_seconds > 300) poll_interval_seconds = 300;
     g_state.poll_interval_seconds = poll_interval_seconds;
 
+    /* Global low-battery alert: enabled by default, threshold snapped to a 10% step. */
+    g_state.global_alert_enabled = (GetPrivateProfileIntW(L"General", L"AlertEnabled", 1, ini) != 0);
+    int alert_pct = static_cast<int>(GetPrivateProfileIntW(L"General", L"AlertThresholdPct", kDefaultLowBatteryAlertPct, ini));
+    alert_pct = ((alert_pct + kAlertStepPct / 2) / kAlertStepPct) * kAlertStepPct;
+    if (alert_pct < kMinAlertPct) alert_pct = kMinAlertPct;
+    if (alert_pct > kMaxAlertPct) alert_pct = kMaxAlertPct;
+    g_state.global_alert_threshold = alert_pct;
+    g_state.global_full_alert_enabled = (GetPrivateProfileIntW(L"General", L"FullAlertEnabled", 1, ini) != 0);
+
+    int notify_mode = static_cast<int>(GetPrivateProfileIntW(L"General", L"NotifyMode", kDefaultNotifyMode, ini));
+    if (notify_mode < NOTIFY_MODE_TRAY || notify_mode > NOTIFY_MODE_BOTH) notify_mode = kDefaultNotifyMode;
+    g_state.notify_mode = notify_mode;
+
     int style_v = static_cast<int>(GetPrivateProfileIntW(L"UI", L"TrayStyle", 0, ini));
     if (style_v == 1) g_state.tray_style = TRAY_STYLE_NEBULA;
     else if (style_v == 2) g_state.tray_style = TRAY_STYLE_PULSAR;
     else if (style_v == 3) g_state.tray_style = TRAY_STYLE_QUASAR;
-    else g_state.tray_style = TRAY_STYLE_OCTANS;
+    else g_state.tray_style = TRAY_STYLE_BATTERYSENTINEL;
 
     int scale_pct = static_cast<int>(GetPrivateProfileIntW(L"UI", L"TrayScalePct", 50, ini));
     g_state.tray_scale = ClampF(static_cast<float>(scale_pct) / 100.0f, 0.0f, kMaxTrayScale);
@@ -283,7 +295,10 @@ static void LoadUiConfig() {
     GetPrivateProfileStringW(L"UI", L"PanelPosY", L"0", pos_w, 32, ini);
     g_state.custom_panel_y = _wtoi(pos_w);
 
-    g_state.auto_check_updates = (GetPrivateProfileIntW(L"UI", L"AutoCheckUpdates", 1, ini) != 0);
+    g_state.auto_check_updates = false;  /* Private build: no update checks. */
+    if (g_state.notify_mode == NOTIFY_MODE_CENTER || g_state.notify_mode == NOTIFY_MODE_BOTH) {
+        ToastInit();
+    }
     g_state.theme_mode = ResolveThemeModeConfig(static_cast<int>(GetPrivateProfileIntW(L"UI", L"ThemeMode", 0, ini)));
     g_state.is_dark = ResolveEffectiveDarkMode(g_state.theme_mode);
     GetPrivateProfileStringW(L"UI", L"TaskbarDisplay", L"", g_state.taskbar_display, CCHDEVICENAME, ini);
@@ -373,7 +388,7 @@ static void LoadUiConfig() {
     g_state.kind_override_count = 0;
     for (size_t i = 0; i < MAX_DEVICES; ++i) {
         g_state.kind_overrides[i].id[0] = '\0';
-        g_state.kind_overrides[i].kind = OCTANS_DEV_UNKNOWN;
+        g_state.kind_overrides[i].kind = BATTERYSENTINEL_DEV_UNKNOWN;
     }
     wchar_t icon_sec[2048] = {};
     if (GetPrivateProfileSectionW(L"DeviceIcons", icon_sec, 2048, ini) > 0) {
@@ -382,7 +397,7 @@ static void LoadUiConfig() {
             const wchar_t *eq = wcschr(p, L'=');
             if (eq && eq > p && eq[1] != L'\0') {
                 int kv = _wtoi(eq + 1);
-                if (kv >= static_cast<int>(OCTANS_DEV_MOUSE) && kv <= static_cast<int>(OCTANS_DEV_OTHER)) {
+                if (kv >= static_cast<int>(BATTERYSENTINEL_DEV_MOUSE) && kv <= static_cast<int>(BATTERYSENTINEL_DEV_OTHER)) {
                     wchar_t wid[64] = {};
                     size_t wlen = static_cast<size_t>(eq - p);
                     if (wlen >= 64) wlen = 63;
@@ -393,7 +408,7 @@ static void LoadUiConfig() {
                     if (id_u8[0]) {
                         strncpy(g_state.kind_overrides[g_state.kind_override_count].id, id_u8, 63);
                         g_state.kind_overrides[g_state.kind_override_count].id[63] = '\0';
-                        g_state.kind_overrides[g_state.kind_override_count].kind = static_cast<octans_device_kind_t>(kv);
+                        g_state.kind_overrides[g_state.kind_override_count].kind = static_cast<batterysentinel_device_kind_t>(kv);
                         g_state.kind_override_count++;
                     }
                 }
@@ -513,6 +528,15 @@ static void SaveUiConfig() {
     if (dir[0]) CreateDirectoryW(dir, nullptr);
 
     wchar_t buf[32] = {};
+    WritePrivateProfileStringW(L"General", L"AlertEnabled",
+                               g_state.global_alert_enabled ? L"1" : L"0", ini);
+    _snwprintf(buf, 31, L"%d", g_state.global_alert_threshold);
+    WritePrivateProfileStringW(L"General", L"AlertThresholdPct", buf, ini);
+    WritePrivateProfileStringW(L"General", L"FullAlertEnabled",
+                               g_state.global_full_alert_enabled ? L"1" : L"0", ini);
+    _snwprintf(buf, 31, L"%d", g_state.notify_mode);
+    WritePrivateProfileStringW(L"General", L"NotifyMode", buf, ini);
+
     _snwprintf(buf, 31, L"%d", static_cast<int>(g_state.tray_style));
     WritePrivateProfileStringW(L"UI", L"TrayStyle", buf, ini);
 
@@ -614,17 +638,17 @@ bool IsDeviceHidden(const UiState &st, const char *device_id) {
 }
 
 bool HasDeviceKindOverride(const UiState &st, const char *device_id) {
-    return GetDeviceKindOverride(st, device_id) != OCTANS_DEV_UNKNOWN;
+    return GetDeviceKindOverride(st, device_id) != BATTERYSENTINEL_DEV_UNKNOWN;
 }
 
-octans_device_kind_t GetDeviceKindOverride(const UiState &st, const char *device_id) {
-    if (!device_id || !device_id[0]) return OCTANS_DEV_UNKNOWN;
+batterysentinel_device_kind_t GetDeviceKindOverride(const UiState &st, const char *device_id) {
+    if (!device_id || !device_id[0]) return BATTERYSENTINEL_DEV_UNKNOWN;
     for (size_t i = 0; i < st.kind_override_count && i < MAX_DEVICES; ++i) {
         if (strcmp(st.kind_overrides[i].id, device_id) == 0) {
             return st.kind_overrides[i].kind;
         }
     }
-    return OCTANS_DEV_UNKNOWN;
+    return BATTERYSENTINEL_DEV_UNKNOWN;
 }
 
 bool HasDeviceStyleOverride(const UiState &st, const char *device_id) {
@@ -643,7 +667,7 @@ TrayStyle GetEffectiveDeviceStyle(const UiState &st, const char *device_id) {
                 if (s == 1) return TRAY_STYLE_NEBULA;
                 if (s == 2) return TRAY_STYLE_PULSAR;
                 if (s == 3) return TRAY_STYLE_QUASAR;
-                return TRAY_STYLE_OCTANS;
+                return TRAY_STYLE_BATTERYSENTINEL;
             }
         }
     }
@@ -669,27 +693,53 @@ float GetEffectiveDeviceScale(const UiState &st, const char *device_id) {
     return st.tray_scale;
 }
 
-bool IsDeviceAlertEnabled(const UiState &st, const char *device_id) {
-    if (!device_id || !device_id[0]) return false;
-    for (size_t i = 0; i < st.alert_config_count && i < MAX_DEVICES; ++i) {
-        if (strcmp(st.alert_configs[i].id, device_id) == 0) {
-            return st.alert_configs[i].enabled != 0;
-        }
-    }
-    return false;
+bool IsAlertEnabled(const UiState &st) {
+    return st.global_alert_enabled;
 }
 
-int GetDeviceAlertThreshold(const UiState &st, const char *device_id) {
-    if (!device_id || !device_id[0]) return kDefaultLowBatteryAlertPct;
-    for (size_t i = 0; i < st.alert_config_count && i < MAX_DEVICES; ++i) {
-        if (strcmp(st.alert_configs[i].id, device_id) == 0) {
-            int t = static_cast<int>(st.alert_configs[i].threshold);
-            if (t < kMinAlertPct) t = kMinAlertPct;
-            if (t > kMaxAlertPct) t = kMaxAlertPct;
-            return t;
-        }
+bool IsFullAlertEnabled(const UiState &st) {
+    return st.global_full_alert_enabled;
+}
+
+int GetNotifyMode(const UiState &st) {
+    int m = st.notify_mode;
+    if (m < NOTIFY_MODE_TRAY || m > NOTIFY_MODE_BOTH) m = kDefaultNotifyMode;
+    return m;
+}
+
+void ActionSetNotifyMode(int mode) {
+    if (mode < NOTIFY_MODE_TRAY || mode > NOTIFY_MODE_BOTH) mode = kDefaultNotifyMode;
+    g_state.notify_mode = mode;
+    if (g_state.demo_hooks.on_action == nullptr) {
+        SaveUiConfig();
     }
-    return kDefaultLowBatteryAlertPct;
+    /* A toast 'both' selection should initialize WinRT early so the first
+     * low-battery event is not delayed by one-time COM setup. */
+    if (mode == NOTIFY_MODE_CENTER || mode == NOTIFY_MODE_BOTH) {
+        ToastInit();
+    }
+}
+
+int GetAlertThreshold(const UiState &st) {
+    int t = st.global_alert_threshold;
+    if (t < kMinAlertPct) t = kMinAlertPct;
+    if (t > kMaxAlertPct) t = kMaxAlertPct;
+    /* Snap to the nearest allowed 10% step. */
+    t = ((t + kAlertStepPct / 2) / kAlertStepPct) * kAlertStepPct;
+    if (t < kMinAlertPct) t = kMinAlertPct;
+    if (t > kMaxAlertPct) t = kMaxAlertPct;
+    return t;
+}
+
+/* Deliver a battery alert through the single global notify-mode setting
+ * shared by low-battery and full-charge alerts. */
+static void DispatchBatteryAlert(const char *preferred_device_id, const wchar_t *title,
+                                 const wchar_t *body, DWORD balloon_flags) {
+    const int mode = GetNotifyMode(g_state);
+    if (mode == NOTIFY_MODE_TRAY || mode == NOTIFY_MODE_BOTH)
+        TrayShowBalloon(preferred_device_id, title, body, balloon_flags);
+    if (mode == NOTIFY_MODE_CENTER || mode == NOTIFY_MODE_BOTH)
+        ToastShowWarning(title, body);
 }
 
 static UiState::DeviceAlertLatch *FindOrCreateAlertLatch(const char *device_id) {
@@ -711,6 +761,8 @@ static UiState::DeviceAlertLatch *FindOrCreateAlertLatch(const char *device_id) 
     strncpy(g_state.alert_latches[slot].id, device_id, 63);
     g_state.alert_latches[slot].id[63] = '\0';
     g_state.alert_latches[slot].alerted = false;
+    g_state.alert_latches[slot].below_full_seen = false;
+    g_state.alert_latches[slot].full_alerted = false;
     return &g_state.alert_latches[slot];
 }
 
@@ -719,13 +771,13 @@ static void EvaluateLowBatteryAlerts() {
     size_t trig_n = 0;
 
     for (size_t i = 0; i < g_state.device_count && i < MAX_DEVICES; ++i) {
-        const octans_device_view_t &d = g_state.devices[i];
+        const batterysentinel_device_view_t &d = g_state.devices[i];
         if (!d.id[0]) continue;
         auto *latch = FindOrCreateAlertLatch(d.id);
         if (!latch) continue;
 
-        bool en = IsDeviceAlertEnabled(g_state, d.id);
-        int thr = GetDeviceAlertThreshold(g_state, d.id);
+        bool en = IsAlertEnabled(g_state);
+        int thr = GetAlertThreshold(g_state);
         if (!en) {
             latch->alerted = false;
             continue;
@@ -734,14 +786,14 @@ static void EvaluateLowBatteryAlerts() {
         int reset_pct = thr + kAlertHysteresisPct;
         if (reset_pct > 100) reset_pct = 100;
 
-        if (d.power_state == OCTANS_PWR_CHARGING ||
-            d.power_state == OCTANS_PWR_FULL ||
+        if (d.power_state == BATTERYSENTINEL_PWR_CHARGING ||
+            d.power_state == BATTERYSENTINEL_PWR_FULL ||
             (d.battery_percent >= reset_pct)) {
             latch->alerted = false;
             continue;
         }
 
-        if (d.power_state == OCTANS_PWR_DISCHARGING &&
+        if (d.power_state == BATTERYSENTINEL_PWR_DISCHARGING &&
             d.battery_percent >= 0 &&
             d.battery_percent <= thr &&
             !latch->alerted) {
@@ -754,19 +806,19 @@ static void EvaluateLowBatteryAlerts() {
 
     wchar_t body[256] = {};
     if (trig_n == 1) {
-        const octans_device_view_t &d = g_state.devices[trig[0]];
+        const batterysentinel_device_view_t &d = g_state.devices[trig[0]];
         const wchar_t *nm = d.name[0] ? d.name : Tr(STR_GENERIC_PERIPH);
         _snwprintf(body, 255, Tr(STR_LOW_BAT_BODY_ONE_FMT),
                    nm, static_cast<int>(d.battery_percent));
         body[255] = L'\0';
-        TrayShowWarningBalloon(d.id, Tr(STR_LOW_BAT_TITLE), body);
+        DispatchBatteryAlert(d.id, Tr(STR_LOW_BAT_TITLE), body, NIIF_WARNING);
         return;
     }
 
     size_t pos = 0;
     size_t shown = 0;
     for (size_t k = 0; k < trig_n; ++k) {
-        const octans_device_view_t &d = g_state.devices[trig[k]];
+        const batterysentinel_device_view_t &d = g_state.devices[trig[k]];
         const wchar_t *nm = d.name[0] ? d.name : Tr(STR_GENERIC_DEV_SHORT);
         wchar_t item[96] = {};
         _snwprintf(item, 95, L"%ls%ls (%d%%)", (shown > 0 ? L"\u3001" : L""), nm, static_cast<int>(d.battery_percent));
@@ -785,7 +837,101 @@ static void EvaluateLowBatteryAlerts() {
         _snwprintf(body + pos, 255 - pos, Tr(STR_LOW_BAT_DEVS_LOW_END));
     }
     body[255] = L'\0';
-    TrayShowWarningBalloon(g_state.devices[trig[0]].id, Tr(STR_LOW_BAT_TITLE_MULTI), body);
+    DispatchBatteryAlert(g_state.devices[trig[0]].id, Tr(STR_LOW_BAT_TITLE_MULTI), body, NIIF_WARNING);
+}
+
+/* Full-charge alert: fires when the device is CHARGING and its reported level
+ * reaches 100%. "Full" is judged purely by the 100% level (many dongles never
+ * report PWR_FULL), while the CHARGING state is required because the notice is
+ * only meaningful while the cable is still attached. Edge-triggered on the
+ * "charging, <100%" -> "charging, 100%" transition, so a device already full
+ * at startup does not fire a retroactive popup and sustained 100% repeats do
+ * not spam the user. */
+static void EvaluateFullChargeAlerts() {
+    size_t trig[MAX_DEVICES];
+    size_t trig_n = 0;
+
+    for (size_t i = 0; i < g_state.device_count && i < MAX_DEVICES; ++i) {
+        const batterysentinel_device_view_t &d = g_state.devices[i];
+        if (!d.id[0]) continue;
+        auto *latch = FindOrCreateAlertLatch(d.id);
+        if (!latch) continue;
+
+        const bool en = IsFullAlertEnabled(g_state);
+        if (!en) {
+            latch->below_full_seen = false;
+            latch->full_alerted = false;
+            continue;
+        }
+
+        /* Ignore stale/gone devices and invalid readings; no latch reset here
+         * so that a brief offline blip does not cause a duplicate notification
+         * once the device reports 100% again. */
+        if (d.battery_percent < 0 ||
+            d.power_state == BATTERYSENTINEL_PWR_OFFLINE ||
+            d.power_state == BATTERYSENTINEL_PWR_SLEEPING) {
+            continue;
+        }
+
+        const bool charging = (d.power_state == BATTERYSENTINEL_PWR_CHARGING);
+        const bool full = (d.battery_percent >= 100);
+
+        if (charging && !full) {
+            /* Charging in progress: arm the edge for the 100% transition. */
+            latch->below_full_seen = true;
+            latch->full_alerted = false;
+            continue;
+        }
+        if (!charging && !full) {
+            /* Unplugged / discharging below full: re-arm for the next cycle. */
+            latch->below_full_seen = false;
+            latch->full_alerted = false;
+            continue;
+        }
+        /* charging && full is the only triggering combination; a non-charging
+         * 100% reading (PWR_FULL / DISCHARGING / UNKNOWN) stays silent and does
+         * not re-arm, avoiding a duplicate when the state briefly flips. */
+        if (charging && full && latch->below_full_seen && !latch->full_alerted) {
+            latch->full_alerted = true;
+            trig[trig_n++] = i;
+        }
+    }
+
+    if (trig_n == 0) return;
+
+    wchar_t body[256] = {};
+    if (trig_n == 1) {
+        const batterysentinel_device_view_t &d = g_state.devices[trig[0]];
+        const wchar_t *nm = d.name[0] ? d.name : Tr(STR_GENERIC_PERIPH);
+        _snwprintf(body, 255, Tr(STR_FULL_BAT_BODY_ONE_FMT), nm);
+        body[255] = L'\0';
+        DispatchBatteryAlert(d.id, Tr(STR_FULL_BAT_TITLE), body, NIIF_INFO);
+        return;
+    }
+
+    size_t pos = 0;
+    size_t shown = 0;
+    for (size_t k = 0; k < trig_n; ++k) {
+        const batterysentinel_device_view_t &d = g_state.devices[trig[k]];
+        const wchar_t *nm = d.name[0] ? d.name : Tr(STR_GENERIC_DEV_SHORT);
+        wchar_t item[96] = {};
+        _snwprintf(item, 95, L"%ls%ls", (shown > 0 ? L"\u3001" : L""), nm);
+        item[95] = L'\0';
+        size_t ilen = wcslen(item);
+        if (pos + ilen + 48 >= 255) break;
+        wmemcpy(body + pos, item, ilen);
+        pos += ilen;
+        body[pos] = L'\0';
+        shown++;
+    }
+    if (shown < trig_n) {
+        _snwprintf(body + pos, 255 - pos, Tr(STR_FULL_BAT_DEVS_AND_MORE_FMT),
+                   static_cast<unsigned>(trig_n));
+    } else {
+        _snwprintf(body + pos, 255 - pos, Tr(STR_FULL_BAT_DEVS_LOW_END));
+    }
+    body[255] = L'\0';
+    DispatchBatteryAlert(g_state.devices[trig[0]].id, Tr(STR_FULL_BAT_TITLE_MULTI), body, NIIF_INFO);
 }
 
 size_t CountActivePinnedDevices(const UiState &st) {
@@ -798,14 +944,14 @@ size_t CountActivePinnedDevices(const UiState &st) {
     return n;
 }
 
-int SelectFallbackTrayDeviceIndex(const octans_device_view_t *devices, size_t count) {
+int SelectFallbackTrayDeviceIndex(const batterysentinel_device_view_t *devices, size_t count) {
     if (!devices || count == 0) return -1;
 
     /* 1. Lowest-battery active low-battery device (attention priority) */
     int low_idx = -1;
     int low_pct = 101;
     for (size_t i = 0; i < count; ++i) {
-        if (devices[i].power_state == OCTANS_PWR_OFFLINE) continue;
+        if (devices[i].power_state == BATTERYSENTINEL_PWR_OFFLINE) continue;
         bool is_low = devices[i].is_low_battery ||
                       (devices[i].battery_percent >= 0 && devices[i].battery_percent <= 10);
         if (is_low && devices[i].battery_percent >= 0 && devices[i].battery_percent < low_pct) {
@@ -817,7 +963,7 @@ int SelectFallbackTrayDeviceIndex(const octans_device_view_t *devices, size_t co
 
     /* 2. First active non-offline device */
     for (size_t i = 0; i < count; ++i) {
-        if (devices[i].power_state != OCTANS_PWR_OFFLINE) {
+        if (devices[i].power_state != BATTERYSENTINEL_PWR_OFFLINE) {
             return static_cast<int>(i);
         }
     }
@@ -825,7 +971,7 @@ int SelectFallbackTrayDeviceIndex(const octans_device_view_t *devices, size_t co
     return 0;
 }
 
-static void FilterAndStoreDevices(const octans_device_view_t *devices, size_t count) {
+static void FilterAndStoreDevices(const batterysentinel_device_view_t *devices, size_t count) {
     size_t out_n = 0;
     if (devices) {
         /* Filter the whole backend snapshot before applying the display cap.
@@ -834,15 +980,15 @@ static void FilterAndStoreDevices(const octans_device_view_t *devices, size_t co
         for (size_t i = 0; i < count && out_n < MAX_DEVICES; ++i) {
             if (IsDeviceHidden(g_state, devices[i].id)) continue;
             if (count > MAX_DEVICES) {
-                bool live = devices[i].power_state != OCTANS_PWR_OFFLINE &&
-                            devices[i].power_state != OCTANS_PWR_SLEEPING;
+                bool live = devices[i].power_state != BATTERYSENTINEL_PWR_OFFLINE &&
+                            devices[i].power_state != BATTERYSENTINEL_PWR_SLEEPING;
                 int rank = (IsDevicePinned(g_state, devices[i].id) ? 0 : 2) + (live ? 0 : 1);
                 if (rank != tier) continue;
             }
             g_state.raw_kinds[out_n] = devices[i].kind;
             g_state.devices[out_n] = devices[i];
-            octans_device_kind_t ov = GetDeviceKindOverride(g_state, devices[i].id);
-            if (ov != OCTANS_DEV_UNKNOWN) {
+            batterysentinel_device_kind_t ov = GetDeviceKindOverride(g_state, devices[i].id);
+            if (ov != BATTERYSENTINEL_DEV_UNKNOWN) {
                 g_state.devices[out_n].kind = ov;
             }
             out_n++;
@@ -864,7 +1010,7 @@ void ScheduleIdleCleanup(UINT delay_ms) {
 }
 
 // Keep inactive dialogs warm too. Persistent taskbar capsules and tooltips
-// use WS_EX_NOACTIVATE and can remain visible while Octans is idle.
+// use WS_EX_NOACTIVATE and can remain visible while BatterySentinel is idle.
 static BOOL CALLBACK IsHiddenOrNonActivating(HWND window, LPARAM) {
     return !IsWindowVisible(window) || (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_NOACTIVATE);
 }
@@ -903,7 +1049,7 @@ static void CompleteScanTransition() {
     }
 }
 
-static void CommitDeviceSnapshotNow(const octans_device_view_t *devices, size_t count) {
+static void CommitDeviceSnapshotNow(const batterysentinel_device_view_t *devices, size_t count) {
     bool was_scanning = (g_state.scan_phase == SCAN_ACTIVE || g_state.is_scanning);
     bool was_refreshing = g_state.refresh_pending;
     g_state.refresh_pending = false;
@@ -916,6 +1062,7 @@ static void CommitDeviceSnapshotNow(const octans_device_view_t *devices, size_t 
         InvalidateRect(g_state.active_menu_hwnd, nullptr, FALSE);
     }
     EvaluateLowBatteryAlerts();
+    EvaluateFullChargeAlerts();
 
     if (was_scanning) {
         CompleteScanTransition();
@@ -924,14 +1071,14 @@ static void CommitDeviceSnapshotNow(const octans_device_view_t *devices, size_t 
     }
 }
 
-static void ApplyDeviceSnapshotOnUiThread(const octans_device_view_t *devices, size_t count) {
-    if (count > OCTANS_SNAPSHOT_CAP) count = OCTANS_SNAPSHOT_CAP;
+static void ApplyDeviceSnapshotOnUiThread(const batterysentinel_device_view_t *devices, size_t count) {
+    if (count > BATTERYSENTINEL_SNAPSHOT_CAP) count = BATTERYSENTINEL_SNAPSHOT_CAP;
 
     if (devices && count && devices[0].startup_preview) {
         const auto preview = devices[0].startup_preview;
-        const bool startup = preview == OCTANS_PREVIEW_STARTUP || preview == OCTANS_PREVIEW_CLEAR_STARTUP;
+        const bool startup = preview == BATTERYSENTINEL_PREVIEW_STARTUP || preview == BATTERYSENTINEL_PREVIEW_CLEAR_STARTUP;
         if ((startup && g_state.initial_scan_done) || g_has_deferred || g_state.refresh_pending) return;
-        if (preview == OCTANS_PREVIEW_CLEAR_STARTUP || preview == OCTANS_PREVIEW_CLEAR_ARRIVAL) count = 0;
+        if (preview == BATTERYSENTINEL_PREVIEW_CLEAR_STARTUP || preview == BATTERYSENTINEL_PREVIEW_CLEAR_ARRIVAL) count = 0;
         FilterAndStoreDevices(devices, count);
         PanelOnDevicesChanged(g_state.devices, g_state.device_count);
         TraySyncAll(g_state.devices, g_state.device_count, g_state.pinned_ids, g_state.pinned_count, g_state.tray_style, g_state.tray_scale);
@@ -951,7 +1098,7 @@ static void ApplyDeviceSnapshotOnUiThread(const octans_device_view_t *devices, s
         uint64_t elapsed = (now >= g_state.scan_started_ms) ? (now - g_state.scan_started_ms) : 1150ULL;
         if (elapsed < 1150ULL) {
             if (devices && count > 0) {
-                memcpy(g_deferred_devices, devices, count * sizeof(octans_device_view_t));
+                memcpy(g_deferred_devices, devices, count * sizeof(batterysentinel_device_view_t));
             }
             g_deferred_count = count;
             g_has_deferred = true;
@@ -960,6 +1107,7 @@ static void ApplyDeviceSnapshotOnUiThread(const octans_device_view_t *devices, s
         }
         g_has_deferred = false;
         EvaluateLowBatteryAlerts();
+        EvaluateFullChargeAlerts();
         CompleteScanTransition();
         return;
     }
@@ -1089,7 +1237,7 @@ void ActionRemoveDevice(const char *device_id) {
     TraySyncAll(g_state.devices, g_state.device_count, g_state.pinned_ids, g_state.pinned_count, g_state.tray_style, g_state.tray_scale);
 }
 
-void ActionSetDeviceKind(const char *device_id, octans_device_kind_t kind) {
+void ActionSetDeviceKind(const char *device_id, batterysentinel_device_kind_t kind) {
     if (!device_id || !device_id[0]) return;
 
     int found = -1;
@@ -1100,14 +1248,14 @@ void ActionSetDeviceKind(const char *device_id, octans_device_kind_t kind) {
         }
     }
 
-    if (kind == OCTANS_DEV_UNKNOWN) {
+    if (kind == BATTERYSENTINEL_DEV_UNKNOWN) {
         if (found >= 0) {
             for (size_t j = static_cast<size_t>(found); j + 1 < g_state.kind_override_count; ++j) {
                 g_state.kind_overrides[j] = g_state.kind_overrides[j + 1];
             }
             g_state.kind_override_count--;
             g_state.kind_overrides[g_state.kind_override_count].id[0] = '\0';
-            g_state.kind_overrides[g_state.kind_override_count].kind = OCTANS_DEV_UNKNOWN;
+            g_state.kind_overrides[g_state.kind_override_count].kind = BATTERYSENTINEL_DEV_UNKNOWN;
         }
     } else {
         if (found >= 0) {
@@ -1128,7 +1276,7 @@ void ActionSetDeviceKind(const char *device_id, octans_device_kind_t kind) {
         wchar_t wid[64] = {};
         MultiByteToWideChar(CP_UTF8, 0, device_id, -1, wid, 64);
         if (wid[0]) {
-            if (kind == OCTANS_DEV_UNKNOWN) {
+            if (kind == BATTERYSENTINEL_DEV_UNKNOWN) {
                 WritePrivateProfileStringW(L"DeviceIcons", wid, nullptr, ini);
             } else {
                 wchar_t vbuf[16] = {};
@@ -1140,7 +1288,7 @@ void ActionSetDeviceKind(const char *device_id, octans_device_kind_t kind) {
 
     for (size_t i = 0; i < g_state.device_count && i < MAX_DEVICES; ++i) {
         if (strcmp(g_state.devices[i].id, device_id) == 0) {
-            g_state.devices[i].kind = (kind == OCTANS_DEV_UNKNOWN) ? g_state.raw_kinds[i] : kind;
+            g_state.devices[i].kind = (kind == BATTERYSENTINEL_DEV_UNKNOWN) ? g_state.raw_kinds[i] : kind;
             break;
         }
     }
@@ -1252,59 +1400,39 @@ void ActionSetDeviceScale(const char *device_id, float scale_or_reset) {
     TraySyncAll(g_state.devices, g_state.device_count, g_state.pinned_ids, g_state.pinned_count, g_state.tray_style, g_state.tray_scale);
 }
 
-void ActionSetDeviceAlert(const char *device_id, bool enabled, int threshold) {
-    if (!device_id || !device_id[0]) return;
+void ActionSetAlert(bool enabled, int threshold) {
+    if (threshold < kMinAlertPct) threshold = kMinAlertPct;
+    if (threshold > kMaxAlertPct) threshold = kMaxAlertPct;
+    threshold = ((threshold + kAlertStepPct / 2) / kAlertStepPct) * kAlertStepPct;
     if (threshold < kMinAlertPct) threshold = kMinAlertPct;
     if (threshold > kMaxAlertPct) threshold = kMaxAlertPct;
 
-    int found = -1;
-    for (size_t i = 0; i < g_state.alert_config_count && i < MAX_DEVICES; ++i) {
-        if (strcmp(g_state.alert_configs[i].id, device_id) == 0) {
-            found = static_cast<int>(i);
-            break;
-        }
-    }
+    g_state.global_alert_enabled = enabled;
+    g_state.global_alert_threshold = threshold;
 
-    if (!enabled && threshold == kDefaultLowBatteryAlertPct) {
-        if (found >= 0) {
-            for (size_t j = static_cast<size_t>(found); j + 1 < g_state.alert_config_count; ++j) {
-                g_state.alert_configs[j] = g_state.alert_configs[j + 1];
-            }
-            g_state.alert_config_count--;
-            g_state.alert_configs[g_state.alert_config_count].id[0] = '\0';
-        }
-    } else {
-        size_t slot = (found >= 0)
-            ? static_cast<size_t>(found)
-            : ((g_state.alert_config_count < MAX_DEVICES) ? g_state.alert_config_count++ : 0);
-        strncpy(g_state.alert_configs[slot].id, device_id, 63);
-        g_state.alert_configs[slot].id[63] = '\0';
-        g_state.alert_configs[slot].enabled = enabled ? 1u : 0u;
-        g_state.alert_configs[slot].threshold = static_cast<uint8_t>(threshold);
-    }
-
-    /* Reset latch when disabled so re-enabling behaves predictably */
+    /* Reset all latches when disabled so re-enabling behaves predictably. */
     if (!enabled) {
-        auto *latch = FindOrCreateAlertLatch(device_id);
-        if (latch) latch->alerted = false;
+        for (size_t i = 0; i < g_state.alert_latch_count && i < MAX_DEVICES; ++i) {
+            g_state.alert_latches[i].alerted = false;
+        }
     }
 
     if (g_state.demo_hooks.on_action == nullptr) {
-        wchar_t dir[MAX_PATH] = {};
-        wchar_t ini[MAX_PATH] = {};
-        GetUiIniPath(dir, ini);
-        if (dir[0]) CreateDirectoryW(dir, nullptr);
-        wchar_t wid[64] = {};
-        MultiByteToWideChar(CP_UTF8, 0, device_id, -1, wid, 64);
-        if (wid[0]) {
-            if (!enabled && threshold == kDefaultLowBatteryAlertPct) {
-                WritePrivateProfileStringW(L"DeviceAlerts", wid, nullptr, ini);
-            } else {
-                wchar_t vbuf[16] = {};
-                _snwprintf(vbuf, 15, L"%d", enabled ? threshold : -threshold);
-                WritePrivateProfileStringW(L"DeviceAlerts", wid, vbuf, ini);
-            }
+        SaveUiConfig();
+    }
+}
+
+void ActionSetFullAlert(bool enabled) {
+    g_state.global_full_alert_enabled = enabled;
+    /* Reset full-charge latches when disabled so re-enabling starts clean. */
+    if (!enabled) {
+        for (size_t i = 0; i < g_state.alert_latch_count && i < MAX_DEVICES; ++i) {
+            g_state.alert_latches[i].below_full_seen = false;
+            g_state.alert_latches[i].full_alerted = false;
         }
+    }
+    if (g_state.demo_hooks.on_action == nullptr) {
+        SaveUiConfig();
     }
 }
 
@@ -1320,7 +1448,7 @@ void ActionTogglePinDevice(const char *device_id) {
     }
 
     if (found >= 0) {
-        /* Unpin: allow unpinning down to 0 so the last taskbar slot cleanly returns to Octans Logo! */
+        /* Unpin: allow unpinning down to 0 so the last taskbar slot cleanly returns to BatterySentinel Logo! */
         for (size_t i = static_cast<size_t>(found); i + 1 < g_state.pinned_count; ++i) {
             memcpy(g_state.pinned_ids[i], g_state.pinned_ids[i + 1], sizeof(g_state.pinned_ids[i]));
         }
@@ -1348,7 +1476,7 @@ void ActionTogglePinDevice(const char *device_id) {
 
 void ActionRenameDeviceInline(int device_index, const wchar_t *raw_name) {
     if (device_index < 0 || static_cast<size_t>(device_index) >= g_state.device_count) return;
-    const octans_device_view_t &dev = g_state.devices[device_index];
+    const batterysentinel_device_view_t &dev = g_state.devices[device_index];
 
     char id_copy[64] = {};
     strncpy(id_copy, dev.id, sizeof(id_copy) - 1);
@@ -1386,7 +1514,7 @@ void ActionRenameDeviceInline(int device_index, const wchar_t *raw_name) {
 
 void ActionPromptRenameDevice(int device_index) {
     if (device_index < 0 || static_cast<size_t>(device_index) >= g_state.device_count) return;
-    const octans_device_view_t &dev = g_state.devices[device_index];
+    const batterysentinel_device_view_t &dev = g_state.devices[device_index];
 
     char id_copy[64] = {};
     strncpy(id_copy, dev.id, sizeof(id_copy) - 1);
@@ -1510,6 +1638,8 @@ static DWORD WINAPI BgUpdateWorkerProc(LPVOID param) {
 }
 
 static void MaybeStartBackgroundUpdateCheck(bool force = false) {
+    (void)force;
+    return;  /* Private build: never check for updates over the network. */
     if (!g_state.auto_check_updates || g_state.demo_hooks.on_action != nullptr ||
         g_state.update_check_running || !g_state.host_hwnd) {
         return;
@@ -1537,6 +1667,7 @@ void ActionToggleAutostart() {
 }
 
 void ActionToggleAutoCheckUpdates() {
+    return;  /* Private build: update check disabled. */
     g_state.auto_check_updates = !g_state.auto_check_updates;
     SaveUiConfig();
     PanelOnUpdateStateChanged();
@@ -1581,7 +1712,6 @@ void ActionSetThemeMode(ThemeMode mode) {
     if (dark != g_state.is_dark) {
         g_state.is_dark = dark;
         PanelOnThemeChanged(dark);
-        AgentOnThemeChanged();
         if (g_state.active_menu_hwnd && IsWindow(g_state.active_menu_hwnd)) {
             BOOL dark_val = dark ? TRUE : FALSE;
             DwmSetWindowAttribute(g_state.active_menu_hwnd, 20, &dark_val, sizeof(dark_val));
@@ -1636,7 +1766,6 @@ void ApplyDisplay(const char *id, const DisplayPrefs &prefs, unsigned fields) {
         g_state.system_dark = DetectSystemDarkMode();
         g_state.is_dark = ResolveEffectiveDarkMode(g_state.theme_mode);
         PanelOnThemeChanged(g_state.is_dark);
-        AgentOnThemeChanged();
         if (g_state.active_menu_hwnd) {
             BOOL dark = DeviceDark(id);
             DwmSetWindowAttribute(g_state.active_menu_hwnd, 20, &dark, sizeof(dark));
@@ -1650,7 +1779,6 @@ void ActionSetLanguage(UiLanguage lang) {
     if (static_cast<uint8_t>(lang) >= UI_LANG_COUNT) lang = UI_LANG_ZH_CN;
     if (g_state.language == lang) return;
     g_state.language = lang;
-    AgentOnThemeChanged();
     SaveUiConfig();
     PanelOnPinnedChanged();
     TraySyncAll(g_state.devices, g_state.device_count, g_state.pinned_ids, g_state.pinned_count, g_state.tray_style, g_state.tray_scale);
@@ -1663,9 +1791,9 @@ void ActionSetLanguage(UiLanguage lang) {
 // discard that result before starting a fresh scan for the new window.
 static DiagnosticHandler pending_handler;
 static bool draining_diagnostic;
-static octans_diag_request_t next_diagnostic;
+static batterysentinel_diag_request_t next_diagnostic;
 
-bool RequestDiagnostic(const octans_diag_request_t &req, DiagnosticHandler handler) {
+bool RequestDiagnostic(const batterysentinel_diag_request_t &req, DiagnosticHandler handler) {
     auto &st = GetState();
     if (pending_handler || !handler || !st.ops.request_diagnostics) return false;
     pending_handler = handler;
@@ -1686,7 +1814,7 @@ void DiscardDiagnostic(DiagnosticHandler handler) {
 }
 
 static void DeliverDiagnostic(int status, const char *report, size_t len) {
-    if (status == OCTANS_DIAG_SHOW) {
+    if (status == BATTERYSENTINEL_DIAG_SHOW) {
         OpenDiagnostics(nullptr, {}, nullptr);
         return;
     }
@@ -1698,10 +1826,6 @@ static void DeliverDiagnostic(int status, const char *report, size_t len) {
         next_diagnostic = {};
         if (handler && !RequestDiagnostic(req, handler)) handler(-1, nullptr, 0);
     } else if (handler) handler(status, report, len);
-}
-
-void ActionShowFeedbackWindow(HMONITOR monitor) {
-    ShowFeedbackWindow(monitor);
 }
 
 void ActionShowAboutDialog() {
@@ -1742,7 +1866,7 @@ void ActionSetDemoHooks(const DemoMenuHooks *hooks) {
         g_state.is_scanning = false;
         g_state.scan_phase = SCAN_IDLE;
         g_state.initial_scan_done = true;
-        g_state.tray_style = TRAY_STYLE_OCTANS;
+        g_state.tray_style = TRAY_STYLE_BATTERYSENTINEL;
         g_state.tray_scale = kDefaultTrayScale;
         g_state.display_mode = DISPLAY_MODE_TRAY_ONLY;
         g_state.taskbar_display[0] = L'\0';
@@ -1756,7 +1880,7 @@ void ActionSetDemoHooks(const DemoMenuHooks *hooks) {
             g_state.pinned_ids[i][0] = '\0';
             g_state.hidden_ids[i][0] = '\0';
             g_state.kind_overrides[i].id[0] = '\0';
-            g_state.kind_overrides[i].kind = OCTANS_DEV_UNKNOWN;
+            g_state.kind_overrides[i].kind = BATTERYSENTINEL_DEV_UNKNOWN;
             g_state.style_overrides[i].id[0] = '\0';
             g_state.style_overrides[i].style = 0;
             g_state.scale_overrides[i].id[0] = '\0';
@@ -1923,7 +2047,7 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ok) {
                 g_state.last_update_check_sec = GetCurrentUnixTimeSec();
                 SaveUiConfig();
-                if (info.has_update && CompareSemver(info.latest_version, OCTANS_VERSION_STR) > 0) {
+                if (info.has_update && CompareSemver(info.latest_version, BATTERYSENTINEL_VERSION_STR) > 0) {
                     g_cached_update = info;
                     g_state.update_available = true;
                     strncpy(g_state.update_version, info.latest_version, sizeof(g_state.update_version) - 1);
@@ -1987,14 +2111,14 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_APP_DEVICES_UPDATED: {
-            octans_device_view_t local[OCTANS_SNAPSHOT_CAP];
+            batterysentinel_device_view_t local[BATTERYSENTINEL_SNAPSHOT_CAP];
             size_t count = 0;
             bool has = false;
             AcquireSRWLockExclusive(&g_state.pending_lock);
             if (g_state.has_pending_devices) {
                 count = g_state.pending_count;
                 if (count > 0) {
-                    memcpy(local, g_state.pending_devices, count * sizeof(octans_device_view_t));
+                    memcpy(local, g_state.pending_devices, count * sizeof(batterysentinel_device_view_t));
                 }
                 g_state.has_pending_devices = false;
                 has = true;
@@ -2025,9 +2149,7 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 bool dark = (wp != 0);
                 g_state.is_dark = dark;
                 PanelOnThemeChanged(dark);
-                FeedbackOnThemeChanged(dark);
-                AgentOnThemeChanged();
-            }
+                    }
             TraySyncAll(g_state.devices, g_state.device_count, g_state.pinned_ids, g_state.pinned_count, g_state.tray_style, g_state.tray_scale);
             return 0;
         }
@@ -2071,8 +2193,7 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     bool dark = g_state.system_dark;
                     g_state.is_dark = dark;
                     PanelOnThemeChanged(dark);
-                    AgentOnThemeChanged();
-                }
+                            }
             } else if (wp != SPI_SETWORKAREA || !IsTaskbarBatteryActive()) {
                 return 0;
             }
@@ -2092,19 +2213,19 @@ static LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
 /* ============================================================================
- * Public extern "C" ABI (include/octans_ui_api.h — OCTANS_UI_API_VERSION == 1)
+ * Public extern "C" ABI (include/batterysentinel_ui_api.h — BATTERYSENTINEL_UI_API_VERSION == 1)
  * ============================================================================ */
 
-extern "C" int octans_ui_init(const octans_backend_ops_t *ops, void *backend_ctx) {
-    return octans_ui_init_with_background_refresh(ops, backend_ctx, nullptr);
+extern "C" int batterysentinel_ui_init(const batterysentinel_backend_ops_t *ops, void *backend_ctx) {
+    return batterysentinel_ui_init_with_background_refresh(ops, backend_ctx, nullptr);
 }
 
-extern "C" int octans_ui_init_with_background_refresh(const octans_backend_ops_t *ops, void *backend_ctx,
+extern "C" int batterysentinel_ui_init_with_background_refresh(const batterysentinel_backend_ops_t *ops, void *backend_ctx,
                                                       void (*request_background_refresh)(void *ctx)) {
-    using namespace octans_ui;
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (st.initialized) return 0;
 
@@ -2123,7 +2244,7 @@ extern "C" int octans_ui_init_with_background_refresh(const octans_backend_ops_t
     st.backend_ctx = backend_ctx;
     st.theme_mode = THEME_MODE_SYSTEM;
     st.is_dark = DetectSystemDarkMode();
-    st.tray_style = TRAY_STYLE_OCTANS;
+    st.tray_style = TRAY_STYLE_BATTERYSENTINEL;
     st.language = DetectSystemLanguage();
     st.tray_scale = kDefaultTrayScale;
     st.display_mode = DISPLAY_MODE_TRAY_ONLY;
@@ -2161,7 +2282,7 @@ extern "C" int octans_ui_init_with_background_refresh(const octans_backend_ops_t
 
     g_msg_taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
 
-    static const wchar_t *kHostClass = L"OctansUiHostWnd";
+    static const wchar_t *kHostClass = L"BatterySentinelUiHostWnd";
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
@@ -2174,7 +2295,7 @@ extern "C" int octans_ui_init_with_background_refresh(const octans_backend_ops_t
     st.host_hwnd = CreateWindowExW(
         0,
         kHostClass,
-        L"OctansHost",
+        L"BatterySentinelHost",
         WS_OVERLAPPED,
         0, 0, 0, 0,
         nullptr,
@@ -2212,11 +2333,12 @@ extern "C" int octans_ui_init_with_background_refresh(const octans_backend_ops_t
     return 0;
 }
 
-extern "C" void octans_ui_shutdown(void) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_shutdown(void) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized) return;
     st.initialized = false;
+    ToastShutdown();
 
     InterlockedExchange(&g_bg_cancel, 1);
     if (st.host_hwnd) {
@@ -2233,7 +2355,6 @@ extern "C" void octans_ui_shutdown(void) {
     }
 
     CancelDiagnostics(nullptr);
-    AgentShutdown();
     pending_handler = nullptr;
     draining_diagnostic = false;
     next_diagnostic = {};
@@ -2241,7 +2362,6 @@ extern "C" void octans_ui_shutdown(void) {
     while (PeekMessageW(&msg, st.host_hwnd, WM_APP_DIAG_READY, WM_APP_DIAG_READY, PM_REMOVE)) {
         if (msg.lParam) HeapFree(GetProcessHeap(), 0, reinterpret_cast<void *>(msg.lParam));
     }
-    FeedbackShutdown();
     TrayShutdown();
     PanelShutdown();
     FontsShutdown();
@@ -2256,11 +2376,11 @@ extern "C" void octans_ui_shutdown(void) {
     }
 }
 
-extern "C" void octans_ui_on_devices_changed(const octans_device_view_t *devices, size_t count) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_on_devices_changed(const batterysentinel_device_view_t *devices, size_t count) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized) return;
-    if (count > OCTANS_SNAPSHOT_CAP) count = OCTANS_SNAPSHOT_CAP;
+    if (count > BATTERYSENTINEL_SNAPSHOT_CAP) count = BATTERYSENTINEL_SNAPSHOT_CAP;
 
     if (GetCurrentThreadId() == st.ui_thread_id) {
         ApplyDeviceSnapshotOnUiThread(devices, count);
@@ -2273,7 +2393,7 @@ extern "C" void octans_ui_on_devices_changed(const octans_device_view_t *devices
             return;
         }
         if (devices && count > 0) {
-            memcpy(st.pending_devices, devices, count * sizeof(octans_device_view_t));
+            memcpy(st.pending_devices, devices, count * sizeof(batterysentinel_device_view_t));
         }
         st.pending_count = count;
         st.has_pending_devices = true;
@@ -2282,8 +2402,8 @@ extern "C" void octans_ui_on_devices_changed(const octans_device_view_t *devices
     }
 }
 
-extern "C" void octans_ui_show_panel(int anchor_x, int anchor_y) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_show_panel(int anchor_x, int anchor_y) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized) return;
 
@@ -2302,8 +2422,8 @@ extern "C" void octans_ui_show_panel(int anchor_x, int anchor_y) {
     }
 }
 
-extern "C" void octans_ui_hide_panel(void) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_hide_panel(void) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized) return;
 
@@ -2314,11 +2434,11 @@ extern "C" void octans_ui_hide_panel(void) {
     }
 }
 
-extern "C" void octans_ui_on_diagnostics_ready(int status, const char *utf8_report, size_t len) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_on_diagnostics_ready(int status, const char *utf8_report, size_t len) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized || !st.host_hwnd) return;
-    if (len >= OCTANS_AGENT_REPORT_CAP) {
+    if (len >= BATTERYSENTINEL_AGENT_REPORT_CAP) {
         status = -1;
         len = 0;
     }
@@ -2343,8 +2463,8 @@ extern "C" void octans_ui_on_diagnostics_ready(int status, const char *utf8_repo
     }
 }
 
-extern "C" void octans_ui_on_theme_changed(int is_dark_mode) {
-    using namespace octans_ui;
+extern "C" void batterysentinel_ui_on_theme_changed(int is_dark_mode) {
+    using namespace batterysentinel_ui;
     UiState &st = GetState();
     if (!st.initialized) return;
 
@@ -2352,9 +2472,7 @@ extern "C" void octans_ui_on_theme_changed(int is_dark_mode) {
         if (st.theme_mode == THEME_MODE_SYSTEM) {
             st.is_dark = (is_dark_mode != 0);
             PanelOnThemeChanged(st.is_dark);
-            FeedbackOnThemeChanged(st.is_dark);
-            AgentOnThemeChanged();
-        }
+            }
         TraySyncAll(st.devices, st.device_count, st.pinned_ids, st.pinned_count, st.tray_style, st.tray_scale);
     } else if (st.host_hwnd) {
         PostMessageW(st.host_hwnd, WM_APP_THEME_CHANGED, is_dark_mode ? 1 : 0, 0);

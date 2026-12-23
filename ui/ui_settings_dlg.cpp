@@ -1,8 +1,6 @@
 #include "ui_settings_dlg.h"
 #include "ui_taskbar.h"
-#include "ui_agent_dlg.h"
 #include "ui_diagnostics.h"
-#include "ui_feedback_dlg.h"
 #include "ui_panel.h"
 #include "ui_i18n.h"
 #include "ui_theme.h"
@@ -11,7 +9,7 @@
 #include <mmsystem.h>
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT_PTR TIMER_SETTINGS_ANIM = 1;
 static constexpr UINT_PTR TIMER_DISMISS_STACK = 2;
@@ -27,6 +25,8 @@ enum SettingsHit : int {
     SET_HIT_ALERT,
     SET_HIT_ALERT_MINUS,
     SET_HIT_ALERT_PLUS,
+    SET_HIT_FULL_ALERT,
+    SET_HIT_NOTIFY_MODE,
     SET_HIT_NEBULA,
     SET_HIT_AUTOSTART,
     SET_HIT_AUTO_UPDATE,
@@ -48,10 +48,11 @@ enum SettingsHit : int {
 };
 
 static constexpr StrId SettingsRows[] = {
-    STR_SETTINGS_LANGUAGE, STR_AGENT_TITLE, STR_SETTINGS_DIAGNOSTICS, STR_SETTINGS_FEEDBACK
+    STR_SETTINGS_LANGUAGE, STR_SETTINGS_DIAGNOSTICS
 };
-static constexpr int RowCount = SET_HIT_FEEDBACK - SET_HIT_LANGUAGE + 1;
-static_assert(ARRAYSIZE(SettingsRows) == RowCount);
+static constexpr int FooterHits[] = { SET_HIT_LANGUAGE, SET_HIT_DIAGNOSTICS };
+static constexpr int RowCount = ARRAYSIZE(SettingsRows);
+static_assert(ARRAYSIZE(FooterHits) == RowCount);
 static HMONITOR g_page_monitor;
 static int g_page_hit;
 
@@ -59,11 +60,10 @@ void ShowPendingSettingsPage() {
     HMONITOR m = g_page_monitor;
     g_page_monitor = nullptr;
     if (!m) return;
-    if (g_page_hit == SET_HIT_AGENT) ShowAgentWindow(m);
-    else if (g_page_hit == SET_HIT_DIAGNOSTICS) {
+    if (g_page_hit == SET_HIT_DIAGNOSTICS) {
         if (!OpenDiagnostics(nullptr, {}, nullptr, m))
             MessageBoxW(nullptr, Tr(STR_AGENT_FAIL), Tr(STR_SETTINGS_DIAGNOSTICS), MB_OK | MB_ICONWARNING);
-    } else if (g_page_hit == SET_HIT_FEEDBACK) ShowFeedbackWindow(m);
+    }
 }
 
 static constexpr float GlobalSettingsWidth = 252.f;
@@ -106,6 +106,7 @@ struct SettingsState {
     LARGE_INTEGER qpc_freq = {};
     LARGE_INTEGER qpc_last = {};
     float alert_pos = 0;
+    float full_alert_pos = 0;
     float auto_pos = 0.0f;
     float auto_target = 0.0f;
     float upd_pos = 0.0f;
@@ -132,6 +133,8 @@ struct SettingsState {
     D2D1_RECT_F rc_background = {}, rc_radius = {}, rc_transparency = {};
     D2D1_RECT_F rc_theme_row = {};
     D2D1_RECT_F rc_alert = {}, rc_step = {}, rc_minus = {}, rc_plus = {};
+    D2D1_RECT_F rc_full_alert = {};
+    D2D1_RECT_F rc_notify_mode = {};
     D2D1_RECT_F rc_autostart = {};
     D2D1_RECT_F rc_auto_update = {};
     D2D1_RECT_F rc_anchor = {};
@@ -180,7 +183,7 @@ static void LayoutSettings(SettingsState &s, float max_logical_h = 0.0f) {
     const float w = (s.id[0] ? DeviceMenuWidth : GlobalSettingsWidth) * s.width_scale;
     s.logical_w = w;
 
-    const bool compact = max_logical_h > 0 && max_logical_h < (s.id[0] ? 652 : 940);
+    const bool compact = max_logical_h > 0 && max_logical_h < (s.id[0] ? 652 : 1000);
 
     float header_h = compact ? 38.0f : 46.0f;
     float close_sz = compact ? 24.0f : 28.0f;
@@ -198,12 +201,7 @@ static void LayoutSettings(SettingsState &s, float max_logical_h = 0.0f) {
     const float first_h = s.id[0] ? (compact ? 38.f : 44.f) : theme_h;
     const float first_end = y + first_h;
     if (s.id[0]) {
-        s.rc_alert = MakeRect(card_l + 4, y + 4, card_r - 4, first_end - 2);
-        const float cy = (s.rc_alert.top + s.rc_alert.bottom) * .5f;
-        const float right = s.rc_alert.right - 54;
-        s.rc_step = MakeRect(right - 74, cy - 11, right, cy + 11);
-        s.rc_minus = MakeRect(s.rc_step.left, cy - 11, s.rc_step.left + 21, cy + 11);
-        s.rc_plus = MakeRect(right - 21, cy - 11, right, cy + 11);
+        /* Per-device page: no independent alert row (alerts are global). */
     } else {
         s.rc_theme_row = MakeRect(card_l + 4, y + (compact ? 2 : 4), card_r - 4, first_end - 2);
         s.theme.Layout(MakeRect(tr_l, s.rc_theme_row.top + (compact ? 20 : 24),
@@ -213,9 +211,24 @@ static void LayoutSettings(SettingsState &s, float max_logical_h = 0.0f) {
     float gen_y = first_end + dropdown * s.nebula_pos;
     s.rc_nebula = MakeRect(card_l + 4, first_end + 3, card_r - 4, first_end + dropdown - 3);
     float row_h = compact ? 44.0f : 52.0f;
-    float mode_y = gen_y + row_h * 2.0f;
+    /* Global page has 4 general rows (autostart + low-battery + full-charge + notify method);
+     * device page has 1 (autostart). */
+    const float general_rows = s.id[0] ? 1.0f : 4.0f;
+    float mode_y = gen_y + row_h * general_rows;
     s.rc_autostart = MakeRect(card_l + 4, gen_y + 2, card_r - 4, gen_y + row_h - 2);
-    s.rc_auto_update = MakeRect(card_l + 4, gen_y + row_h + 2, card_r - 4, mode_y - 2);
+    /* Global low-battery alert row occupies the second general row (no update toggle). */
+    if (!s.id[0]) {
+        s.rc_alert = MakeRect(card_l + 4, gen_y + row_h + 2, card_r - 4, gen_y + row_h * 2 - 2);
+        const float cy = (s.rc_alert.top + s.rc_alert.bottom) * .5f;
+        const float right = s.rc_alert.right - 54;
+        s.rc_step = MakeRect(right - 74, cy - 11, right, cy + 11);
+        s.rc_minus = MakeRect(s.rc_step.left, cy - 11, s.rc_step.left + 21, cy + 11);
+        s.rc_plus = MakeRect(right - 21, cy - 11, right, cy + 11);
+        /* Full-charge alert row occupies the third general row. */
+        s.rc_full_alert = MakeRect(card_l + 4, gen_y + row_h * 2 + 2, card_r - 4, gen_y + row_h * 3 - 2);
+        /* Notification method row occupies the fourth general row. */
+        s.rc_notify_mode = MakeRect(card_l + 4, gen_y + row_h * 3 + 2, card_r - 4, mode_y - 2);
+    }
     s.rc_gen_card = MakeRect(card_l, y, card_r, (s.id[0] ? gen_y : mode_y) + 2);
     mode_y = s.rc_gen_card.bottom + (compact ? 8 : 12);
     s.rc_display_mode = MakeRect(card_l + 4, mode_y + 3, card_r - 4, mode_y + theme_h - 3);
@@ -281,7 +294,7 @@ static bool EnsureSettingsResources(SettingsState &s) {
             return false;
         }
         auto mk = [&](ComPtr<IDWriteTextFormat> &out, DWRITE_FONT_WEIGHT wt, float sz, DWRITE_TEXT_ALIGNMENT al) {
-            CreateOctansTextFormat(s.dwrite.Get(), wt, sz, al, DWRITE_FONT_STRETCH_NORMAL, true, out);
+            CreateBatterySentinelTextFormat(s.dwrite.Get(), wt, sz, al, DWRITE_FONT_STRETCH_NORMAL, true, out);
         };
         mk(s.fmt_title, DWRITE_FONT_WEIGHT_SEMI_BOLD, 14.5f, DWRITE_TEXT_ALIGNMENT_LEADING);
         mk(s.fmt_sec,   DWRITE_FONT_WEIGHT_REGULAR,   11.0f, DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -353,7 +366,7 @@ static void FormatDisplayName(const wchar_t *device, wchar_t (&name)[64]) {
     name[ARRAYSIZE(name) - 1] = L'\0';
 }
 
-/* Unified Apple/Octans Direct2D custom dropdown popup (matches Settings & Popover Menu theme). */
+/* Unified Apple/BatterySentinel Direct2D custom dropdown popup (matches Settings & Popover Menu theme). */
 static constexpr int kMaxDropdownItems = 12;
 
 struct DropdownItem {
@@ -411,9 +424,9 @@ static bool EnsureDropdownResources(DropdownPopupState &d) {
                 reinterpret_cast<IUnknown **>(d.dwrite.Put())))) {
             return false;
         }
-        CreateOctansTextFormat(d.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.2f,
+        CreateBatterySentinelTextFormat(d.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.2f,
                                DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_FONT_STRETCH_NORMAL, true, d.fmt_item);
-        CreateOctansTextFormat(d.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 10.4f,
+        CreateBatterySentinelTextFormat(d.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 10.4f,
                                DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_FONT_STRETCH_NORMAL, true, d.fmt_meta);
     }
     if (!d.rt) {
@@ -688,7 +701,7 @@ static int ShowSettingsDropdown(
     if (!s.hwnd || !items || count <= 0) return -1;
     if (count > kMaxDropdownItems) count = kMaxDropdownItems;
 
-    static const wchar_t *kDropdownClass = L"OctansSettingsDropdownWnd";
+    static const wchar_t *kDropdownClass = L"BatterySentinelSettingsDropdownWnd";
     static bool registered = false;
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -751,7 +764,7 @@ static int ShowSettingsDropdown(
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kDropdownClass,
-        L"OctansDropdown",
+        L"BatterySentinelDropdown",
         WS_POPUP,
         x, py, px_w, px_h,
         s.hwnd,
@@ -914,6 +927,33 @@ static void ShowPollIntervalDropdown(SettingsState &s) {
     if (chosen >= 0 && static_cast<size_t>(chosen) < ARRAYSIZE(intervals)) {
         ActionSetPollIntervalSeconds(intervals[chosen], s.id);
         s.prefs = DisplayFor(s.id);
+    }
+    if (outside && chosen < 0) {
+        DismissSettings(s);
+        return;
+    }
+    if (!s.done && s.hwnd) {
+        SetForegroundWindow(s.hwnd);
+        SetActiveWindow(s.hwnd);
+        RepaintSettings(s);
+    }
+}
+
+static void ShowNotifyModeDropdown(SettingsState &s) {
+    const wchar_t *labels[3] = {
+        Tr(STR_NOTIFY_MODE_TRAY), Tr(STR_NOTIFY_MODE_CENTER), Tr(STR_NOTIFY_MODE_BOTH)
+    };
+    DropdownItem items[3] = {};
+    const int current = GetNotifyMode(GetState());
+    for (int i = 0; i < 3; ++i) {
+        wcsncpy(items[i].label, labels[i], ARRAYSIZE(items[i].label) - 1);
+        items[i].selected = (i == current);
+    }
+    s.open_dropdown_hit = SET_HIT_NOTIFY_MODE;
+    bool outside = false;
+    int chosen = ShowSettingsDropdown(s, s.rc_notify_mode, items, 3, &outside);
+    if (chosen >= 0 && chosen < 3) {
+        ActionSetNotifyMode(chosen);
     }
     if (outside && chosen < 0) {
         DismissSettings(s);
@@ -1299,9 +1339,16 @@ static void RenderSettingsToDC(SettingsState &s, HDC target_dc) {
             };
 
             if (s.id[0]) {
-                draw_switch_row(s.rc_alert, SET_HIT_ALERT, Tr(STR_LOW_BAT_ALERT), nullptr, s.alert_pos);
-                const bool enabled = IsDeviceAlertEnabled(st, s.id);
-                const int pct = GetDeviceAlertThreshold(st, s.id);
+                /* Per-device page: no alert row (alerts are global). */
+            } else {
+                draw_switch_row(s.rc_autostart, SET_HIT_AUTOSTART, Tr(STR_AUTOSTART), Tr(STR_AUTOSTART_DESC), s.auto_pos);
+                /* Global low-battery alert switch + six-step threshold. */
+                float alert_div = (s.rc_autostart.bottom + s.rc_alert.top) * 0.5f;
+                b->SetColor(div_col);
+                rt->DrawLine(MakePt(s.rc_gen_card.left + 12.0f, alert_div), MakePt(s.rc_gen_card.right - 12.0f, alert_div), b.Get(), 1.0f);
+                draw_switch_row(s.rc_alert, SET_HIT_ALERT, Tr(STR_LOW_BAT_ALERT), Tr(STR_LOW_BAT_ALERT_DESC), s.alert_pos);
+                const bool enabled = IsAlertEnabled(st);
+                const int pct = GetAlertThreshold(st);
                 const auto &step = s.rc_step;
                 b->SetColor(LerpColorS(MakeColor(0, 0, 0, .055f), MakeColor(1, 1, 1, .08f), tb));
                 rt->FillRoundedRectangle(MakeRoundedRect(step, 6, 6), b.Get());
@@ -1315,21 +1362,11 @@ static void RenderSettingsToDC(SettingsState &s, HDC target_dc) {
                 };
                 wchar_t value[8] = {};
                 _snwprintf(value, 7, L"%d%%", pct);
-                step_label(s.rc_minus, L"\u2212", SET_HIT_ALERT_MINUS, enabled && pct > 5);
+                step_label(s.rc_minus, L"\u2212", SET_HIT_ALERT_MINUS, enabled && pct > kMinAlertPct);
                 step_label(step, value, SET_HIT_NONE, enabled);
-                step_label(s.rc_plus, L"+", SET_HIT_ALERT_PLUS, enabled && pct < 30);
-                if (s.nebula_pos > 0) {
-                    b->SetColor(div_col);
-                    const float line = s.rc_nebula.top - 3;
-                    rt->DrawLine(MakePt(26, line), MakePt(s.logical_w - 26, line), b.Get(), 1);
-                }
-            } else {
-                draw_switch_row(s.rc_autostart, SET_HIT_AUTOSTART, Tr(STR_AUTOSTART), Tr(STR_AUTOSTART_DESC), s.auto_pos);
-                float mid_y = (s.rc_autostart.bottom + s.rc_auto_update.top) * 0.5f;
-                b->SetColor(div_col);
-                rt->DrawLine(MakePt(s.rc_gen_card.left + 12.0f, mid_y), MakePt(s.rc_gen_card.right - 12.0f, mid_y), b.Get(), 1.0f);
-                draw_switch_row(s.rc_auto_update, SET_HIT_AUTO_UPDATE, Tr(STR_AUTO_UPDATE), Tr(STR_AUTO_UPDATE_DESC), s.upd_pos);
-
+                step_label(s.rc_plus, L"+", SET_HIT_ALERT_PLUS, enabled && pct < kMaxAlertPct);
+                draw_switch_row(s.rc_full_alert, SET_HIT_FULL_ALERT,
+                                Tr(STR_FULL_ALERT), Tr(STR_FULL_ALERT_DESC), s.full_alert_pos);
             }
             auto draw_dropdown_row = [&](const D2D1_RECT_F &r, int hit, const wchar_t *title, const wchar_t *value) {
                 bool is_open = (s.open_dropdown_hit == hit);
@@ -1484,9 +1521,19 @@ static void RenderSettingsToDC(SettingsState &s, HDC target_dc) {
             draw_dropdown_row(s.rc_poll_interval, SET_HIT_POLL_INTERVAL, Tr(STR_POLL_INTERVAL),
                               !s.id[0] && HasCustomField(DISP_POLL) ? Tr(STR_PER_DEVICE) : poll_interval);
             if (!s.id[0]) {
+                float notify_div = (s.rc_full_alert.bottom + s.rc_notify_mode.top) * 0.5f;
+                b->SetColor(div_col);
+                rt->DrawLine(MakePt(s.rc_gen_card.left + 12.0f, notify_div), MakePt(s.rc_gen_card.right - 12.0f, notify_div), b.Get(), 1.0f);
+                const int nm = GetNotifyMode(st);
+                const wchar_t *nm_label = nm == NOTIFY_MODE_TRAY ? Tr(STR_NOTIFY_MODE_TRAY)
+                                        : nm == NOTIFY_MODE_CENTER ? Tr(STR_NOTIFY_MODE_CENTER)
+                                        : Tr(STR_NOTIFY_MODE_BOTH);
+                draw_dropdown_row(s.rc_notify_mode, SET_HIT_NOTIFY_MODE, Tr(STR_NOTIFY_MODE), nm_label);
+            }
+            if (!s.id[0]) {
                 for (int i = 0; i < RowCount; ++i) {
                     const auto &row = s.rows[i];
-                    const int entry = SET_HIT_LANGUAGE + i;
+                    const int entry = FooterHits[i];
                     const float hot = s.open_dropdown_hit == entry ? 1.f : s.row_hover[i];
                     draw_card(row);
                     if (s.hover_zone == entry || s.open_dropdown_hit == entry) {
@@ -1506,15 +1553,13 @@ static void RenderSettingsToDC(SettingsState &s, HDC target_dc) {
                         rt->DrawEllipse(MakeEllipse(cx, cy, 6.5f, 6.5f), b.Get(), 1.25f);
                         rt->DrawEllipse(MakeEllipse(cx, cy, 2.8f, 6.5f), b.Get(), 1.1f);
                         line(cx-6, cy, cx+6, cy);
-                    } else if (entry == SET_HIT_AGENT) {
-                        DrawAgentGlyph(rt, b.Get(), s.round_stroke.Get(), cx, cy);
                     } else if (entry == SET_HIT_DIAGNOSTICS) {
                         line(cx-7, cy, cx-4, cy);
                         line(cx-4, cy, cx-1.5f, cy-5);
                         line(cx-1.5f, cy-5, cx+1.5f, cy+5);
                         line(cx+1.5f, cy+5, cx+4, cy);
                         line(cx+4, cy, cx+7, cy);
-                    } else DrawFeedbackGlyph(rt, b.Get(), s.round_stroke.Get(), cx, cy, 6.6f);
+                    }
                     b->SetColor(pal.text_primary);
                     const auto *label_text = Tr(SettingsRows[i]);
                     rt->DrawText(label_text, static_cast<UINT32>(wcslen(label_text)), s.fmt_item.Get(),
@@ -1591,9 +1636,9 @@ static void StepSettingsAnim(SettingsState &s) {
     const float ink_target = s.prefs.nebula_white ? 1.f : 0.f;
     step_val(s.ink_pos, ink_target, k_fast, 0.004f);
     PreviewNebulaInk(s.id, s.ink_pos == ink_target ? -1.f : s.ink_pos);
-    if (s.id[0]) step_val(s.alert_pos, IsDeviceAlertEnabled(GetState(), s.id) ? 1.f : 0.f, k_fast, .004f);
+    if (!s.id[0]) step_val(s.alert_pos, IsAlertEnabled(GetState()) ? 1.f : 0.f, k_fast, .004f);
+    if (!s.id[0]) step_val(s.full_alert_pos, IsFullAlertEnabled(GetState()) ? 1.f : 0.f, k_fast, .004f);
     step_val(s.auto_pos, s.auto_target, k_fast, 0.004f);
-    step_val(s.upd_pos, s.upd_target, k_fast, 0.004f);
     step_val(s.mode_pos, static_cast<float>(s.prefs.display_mode), k_seg, 0.002f);
     // Interpolate from the current geometry, including reversals mid-transition.
     auto resize = [&](SettingsState::Transition &t, float &v, bool open) {
@@ -1612,7 +1657,7 @@ static void StepSettingsAnim(SettingsState &s) {
     resize(s.nebula, s.nebula_pos, UsesNebula(s.id));
     step_val(s.bold_pos, s.prefs.capsule_bold ? 1.f : 0.f, k_fast, 0.004f);
     for (int i = 0; i < RowCount; ++i)
-        step_val(s.row_hover[i], s.hover_zone == SET_HIT_LANGUAGE+i ? 1.f : 0.f, k_fast, .004f);
+        step_val(s.row_hover[i], s.hover_zone == FooterHits[i] ? 1.f : 0.f, k_fast, .004f);
     step_val(s.close_ht, (s.hover_zone == SET_HIT_CLOSE) ? 1.0f : 0.0f, k_fast, 0.004f);
     step_val(s.theme.pos, s.theme.target, k_seg, 0.002f);
     step_val(s.theme_blend, s.theme_blend_target, k_col, 0.002f);
@@ -1649,13 +1694,14 @@ static void StepSettingsAnim(SettingsState &s) {
 
 static int HitTestSettings(const SettingsState &s, float dx, float dy) {
     if (PtInS(s.rc_close, dx, dy)) return SET_HIT_CLOSE;
-    if (s.id[0] && PtInS(s.rc_alert, dx, dy)) {
+    if (!s.id[0] && PtInS(s.rc_alert, dx, dy)) {
         if (!PtInS(s.rc_step, dx, dy)) return SET_HIT_ALERT;
-        if (!IsDeviceAlertEnabled(GetState(), s.id)) return SET_HIT_NONE;
+        if (!IsAlertEnabled(GetState())) return SET_HIT_NONE;
         if (PtInS(s.rc_minus, dx, dy)) return SET_HIT_ALERT_MINUS;
         if (PtInS(s.rc_plus, dx, dy)) return SET_HIT_ALERT_PLUS;
         return SET_HIT_NONE;
     }
+    if (!s.id[0] && PtInS(s.rc_full_alert, dx, dy)) return SET_HIT_FULL_ALERT;
     if (!s.id[0]) {
         int segment = s.theme.Hit(dx, dy);
         if (segment >= 0) return SET_HIT_THEME_AUTO + segment;
@@ -1663,9 +1709,9 @@ static int HitTestSettings(const SettingsState &s, float dx, float dy) {
     if (s.nebula_pos > .98f && PtInS(s.rc_nebula, dx, dy)) return SET_HIT_NEBULA;
     if (!s.id[0]) {
         if (PtInS(s.rc_autostart, dx, dy)) return SET_HIT_AUTOSTART;
-        if (PtInS(s.rc_auto_update, dx, dy)) return SET_HIT_AUTO_UPDATE;
     }
     if (PtInS(s.rc_mode_track, dx, dy)) return SET_HIT_DISPLAY_MODE;
+    if (!s.id[0] && PtInS(s.rc_notify_mode, dx, dy)) return SET_HIT_NOTIFY_MODE;
     if (PtInS(s.rc_poll_interval, dx, dy)) return SET_HIT_POLL_INTERVAL;
     if (s.prefs.display_mode != DISPLAY_MODE_TRAY_ONLY && PtInS(s.rc_details, dx, dy)) {
         if (PtInS(s.rc_taskbar_monitor, dx, dy)) return SET_HIT_TASKBAR_MONITOR;
@@ -1686,24 +1732,24 @@ static int HitTestSettings(const SettingsState &s, float dx, float dy) {
     }
     if (!s.id[0]) {
         for (int i = 0; i < RowCount; ++i)
-            if (PtInS(s.rows[i], dx, dy)) return SET_HIT_LANGUAGE + i;
+            if (PtInS(s.rows[i], dx, dy)) return FooterHits[i];
     }
     return SET_HIT_NONE;
 }
 
-static void ChangeDeviceAlert(SettingsState &s, int hit) {
-    if (!s.id[0]) return;
+static void ChangeGlobalAlert(SettingsState &s, int hit) {
+    if (s.id[0]) return;
     const auto &st = GetState();
-    const bool enabled = IsDeviceAlertEnabled(st, s.id);
-    const int pct = GetDeviceAlertThreshold(st, s.id);
+    const bool enabled = IsAlertEnabled(st);
+    const int pct = GetAlertThreshold(st);
     if (hit == SET_HIT_ALERT) {
-        ActionSetDeviceAlert(s.id, !enabled, pct);
+        ActionSetAlert(!enabled, pct);
         StartSettingsAnim(s);
     } else if (enabled) {
         const bool minus = hit == SET_HIT_ALERT_MINUS;
-        if ((minus && pct <= 5) || (!minus && pct >= 30)) return;
-        const int next = minus ? ((pct - 1) / 5) * 5 : (pct / 5 + 1) * 5;
-        ActionSetDeviceAlert(s.id, true, next);
+        if ((minus && pct <= kMinAlertPct) || (!minus && pct >= kMaxAlertPct)) return;
+        const int next = minus ? (pct - kAlertStepPct) : (pct + kAlertStepPct);
+        ActionSetAlert(true, next);
         RepaintSettings(s);
     }
 }
@@ -2045,16 +2091,15 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 } else if (hz >= SET_HIT_THEME_AUTO && hz <= SET_HIT_THEME_DARK) {
                     ApplySettingsThemeSelection(*s, static_cast<ThemeMode>(hz - SET_HIT_THEME_AUTO));
                 } else if (hz >= SET_HIT_ALERT && hz <= SET_HIT_ALERT_PLUS) {
-                    ChangeDeviceAlert(*s, hz);
+                    ChangeGlobalAlert(*s, hz);
+                } else if (hz == SET_HIT_FULL_ALERT) {
+                    ActionSetFullAlert(!IsFullAlertEnabled(GetState()));
+                    StartSettingsAnim(*s);
                 } else if (hz == SET_HIT_AUTOSTART) {
                     ActionToggleAutostart();
                     const UiState &st = GetState();
                     bool on = (st.ops.get_autostart && st.ops.get_autostart(st.backend_ctx) != 0);
                     s->auto_target = on ? 1.0f : 0.0f;
-                    StartSettingsAnim(*s);
-                } else if (hz == SET_HIT_AUTO_UPDATE) {
-                    ActionToggleAutoCheckUpdates();
-                    s->upd_target = GetState().auto_check_updates ? 1.0f : 0.0f;
                     StartSettingsAnim(*s);
                 } else if (hz == SET_HIT_DISPLAY_MODE) {
                     const auto &r = s->rc_mode_track;
@@ -2063,6 +2108,8 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     StartSettingsAnim(*s);
                 } else if (hz == SET_HIT_TASKBAR_MONITOR) {
                     ShowTaskbarMonitorDropdown(*s);
+                } else if (hz == SET_HIT_NOTIFY_MODE) {
+                    ShowNotifyModeDropdown(*s);
                 } else if (hz == SET_HIT_POLL_INTERVAL) {
                     ShowPollIntervalDropdown(*s);
                 } else if (hz == SET_HIT_ANCHOR || hz == SET_HIT_NEBULA) {
@@ -2071,7 +2118,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     ToggleCapsuleOption(*s, hz);
                 } else if (hz == SET_HIT_LANGUAGE) {
                     ShowLanguageDropdown(*s);
-                } else if (hz >= SET_HIT_AGENT && hz <= SET_HIT_FEEDBACK) {
+                } else if (hz == SET_HIT_DIAGNOSTICS) {
                     OpenSettingsPage(*s, hz);
                 }
             }
@@ -2092,9 +2139,15 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             if (s && wp == VK_TAB) {
                 bool has_mon = (s->prefs.display_mode != DISPLAY_MODE_TRAY_ONLY);
                 if (s->focused_hit == SET_HIT_NONE) {
-                    s->focused_hit = s->id[0] ? SET_HIT_ALERT : SET_HIT_THEME_AUTO + static_cast<int>(s->prefs.theme_mode);
-                } else if (s->focused_hit == SET_HIT_ALERT ||
-                           (s->focused_hit >= SET_HIT_THEME_AUTO && s->focused_hit <= SET_HIT_THEME_DARK)) {
+                    s->focused_hit = SET_HIT_THEME_AUTO + static_cast<int>(s->prefs.theme_mode);
+                } else if (s->focused_hit >= SET_HIT_THEME_AUTO && s->focused_hit <= SET_HIT_THEME_DARK) {
+                    s->focused_hit = s->id[0] ? (UsesNebula(s->id) ? SET_HIT_NEBULA : SET_HIT_DISPLAY_MODE)
+                                              : SET_HIT_ALERT;
+                } else if (s->focused_hit == SET_HIT_ALERT) {
+                    s->focused_hit = SET_HIT_FULL_ALERT;
+                } else if (s->focused_hit == SET_HIT_FULL_ALERT) {
+                    s->focused_hit = SET_HIT_NOTIFY_MODE;
+                } else if (s->focused_hit == SET_HIT_NOTIFY_MODE) {
                     s->focused_hit = UsesNebula(s->id) ? SET_HIT_NEBULA : SET_HIT_DISPLAY_MODE;
                 } else if (s->focused_hit == SET_HIT_NEBULA) {
                     s->focused_hit = SET_HIT_DISPLAY_MODE;
@@ -2121,8 +2174,8 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     s->focused_hit = SET_HIT_TRANSPARENCY;
                 } else if (s->focused_hit == SET_HIT_POLL_INTERVAL) {
                     s->focused_hit = s->id[0] ? SET_HIT_NONE : SET_HIT_LANGUAGE;
-                } else if (s->focused_hit >= SET_HIT_LANGUAGE && s->focused_hit < SET_HIT_FEEDBACK) {
-                    ++s->focused_hit;
+                } else if (s->focused_hit == SET_HIT_LANGUAGE) {
+                    s->focused_hit = SET_HIT_DIAGNOSTICS;
                 } else {
                     s->focused_hit = SET_HIT_NONE;
                 }
@@ -2130,7 +2183,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                 return 0;
             }
             if (s && s->focused_hit == SET_HIT_ALERT && (wp == VK_LEFT || wp == VK_RIGHT)) {
-                ChangeDeviceAlert(*s, wp == VK_LEFT ? SET_HIT_ALERT_MINUS : SET_HIT_ALERT_PLUS);
+                ChangeGlobalAlert(*s, wp == VK_LEFT ? SET_HIT_ALERT_MINUS : SET_HIT_ALERT_PLUS);
                 return 0;
             }
             if (s && (wp == VK_LEFT || wp == VK_RIGHT) &&
@@ -2166,7 +2219,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             }
             if (s && (wp == VK_RETURN || wp == VK_SPACE)) {
                 if (s->focused_hit == SET_HIT_ALERT) {
-                    ChangeDeviceAlert(*s, SET_HIT_ALERT);
+                    ChangeGlobalAlert(*s, SET_HIT_ALERT);
+                    return 0;
+                }
+                if (s->focused_hit == SET_HIT_FULL_ALERT) {
+                    ActionSetFullAlert(!IsFullAlertEnabled(GetState()));
                     return 0;
                 }
                 if (s->focused_hit == SET_HIT_NUMBERS || s->focused_hit == SET_HIT_BOLD ||
@@ -2190,11 +2247,15 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     ShowTaskbarMonitorDropdown(*s);
                     return 0;
                 }
+                if (s->focused_hit == SET_HIT_NOTIFY_MODE) {
+                    ShowNotifyModeDropdown(*s);
+                    return 0;
+                }
                 if (s->focused_hit == SET_HIT_POLL_INTERVAL) {
                     ShowPollIntervalDropdown(*s);
                     return 0;
                 }
-                if (s->focused_hit >= SET_HIT_AGENT && s->focused_hit <= SET_HIT_FEEDBACK) {
+                if (s->focused_hit == SET_HIT_DIAGNOSTICS) {
                     OpenSettingsPage(*s, s->focused_hit);
                     return 0;
                 }
@@ -2252,7 +2313,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
 }
 
 bool ShowSettingsDialog(HWND owner, const char *device_id) {
-    static const wchar_t *kClassName = L"OctansSettingsWnd";
+    static const wchar_t *kClassName = L"BatterySentinelSettingsWnd";
     static bool registered = false;
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -2277,9 +2338,9 @@ bool ShowSettingsDialog(HWND owner, const char *device_id) {
     QueryPerformanceCounter(&s.qpc_last);
     bool auto_on = (st.ops.get_autostart && st.ops.get_autostart(st.backend_ctx) != 0);
     s.auto_pos = s.auto_target = auto_on ? 1.0f : 0.0f;
-    s.alert_pos = s.id[0] && IsDeviceAlertEnabled(st, s.id) ? 1.f : 0.f;
+    s.alert_pos = !s.id[0] && IsAlertEnabled(st) ? 1.f : 0.f;
+    s.full_alert_pos = !s.id[0] && IsFullAlertEnabled(st) ? 1.f : 0.f;
     s.ink_pos = s.prefs.nebula_white ? 1.f : 0.f;
-    s.upd_pos = s.upd_target = st.auto_check_updates ? 1.0f : 0.0f;
     s.theme.pos = s.theme.target = static_cast<float>(s.prefs.theme_mode);
     s.theme_blend = s.theme_blend_target = DeviceDark(s.id) ? 1.0f : 0.0f;
 
@@ -2428,4 +2489,4 @@ bool ShowSettingsDialog(HWND owner, const char *device_id) {
     return s.close_parent_chain;
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

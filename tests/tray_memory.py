@@ -1,6 +1,6 @@
-"""Opt-in Windows x64 smoke test. Run on an unlocked desktop with Octans closed.
+"""Opt-in Windows x64 smoke test. Run on an unlocked desktop with BatterySentinel closed.
 
-python tests/tray_memory.py <connected device id from octans-cli --json>
+python tests/tray_memory.py <connected device id from batterysentinel-cli --json>
 Uses the real tray, device settings and backend, with a temporary profile.
 """
 import argparse
@@ -21,7 +21,7 @@ POLL_SECONDS = 30
 
 
 def window(process, name):
-    hwnd = user.FindWindowW("Octans" + name + "Wnd", None)
+    hwnd = user.FindWindowW("BatterySentinel" + name + "Wnd", None)
     pid = win.DWORD()
     if hwnd and user.GetWindowThreadProcessId(hwnd, ct.byref(pid)) and pid.value == process.pid:
         return hwnd
@@ -45,7 +45,7 @@ def post(hwnd, message, wparam=0, lparam=0):
 
 def sample(process, phase):
     if process.poll() is not None:
-        raise RuntimeError("Octans exited early")
+        raise RuntimeError("BatterySentinel exited early")
     # Count non-shared resident pages. PrivateUsage includes nonresident memory.
     pages = (ct.c_size_t * 65536)()
     handle = win.HANDLE(int(process._handle))
@@ -132,12 +132,12 @@ def run(process):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("device_id")
-    parser.add_argument("--exe", type=Path, default=Path("build/Octans.exe"))
+    parser.add_argument("--exe", type=Path, default=Path("build/BatterySentinel.exe"))
     args = parser.parse_args()
-    if ct.sizeof(ct.c_void_p) != 8 or user.FindWindowW("OctansAppCtrlWnd", None):
-        raise SystemExit("Requires 64-bit Python and no running Octans instance")
+    if ct.sizeof(ct.c_void_p) != 8 or user.FindWindowW("BatterySentinelAppCtrlWnd", None):
+        raise SystemExit("Requires 64-bit Python and no running BatterySentinel instance")
     with tempfile.TemporaryDirectory() as profile:
-        config = Path(profile) / "Octans/config.ini"
+        config = Path(profile) / "BatterySentinel/config.ini"
         config.parent.mkdir()
         config.write_text(f"[General]\nAutostartInitialized=1\nPollIntervalSeconds={POLL_SECONDS}\n"
                           f"[UI]\nAutoCheckUpdates=0\nPinnedIds={args.device_id}\n", encoding="utf-16")

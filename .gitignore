@@ -37,3 +37,7 @@ out/
 *.ilk
 *.exp
 *.res
+
+# Release deliverables are intentionally versioned (installer + portable binaries)
+!release/
+!release/**

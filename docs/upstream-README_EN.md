@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/octans-wordmark-dark@2x.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/octans-wordmark-light@2x.png">
-    <img alt="Octans" src="assets/octans-wordmark-dark@2x.png" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/batterysentinel-wordmark-dark@2x.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/batterysentinel-wordmark-light@2x.png">
+    <img alt="BatterySentinel" src="assets/batterysentinel-wordmark-dark@2x.png" width="360">
   </picture>
 </p>
 
@@ -17,16 +17,16 @@
   ·
   <b>English</b>
   ·
-  <a href="https://github.com/s0ng1v/Octans/releases/download/v2.1.21/Octans-Setup-v2.1.21.exe"><b>Download (v2.1.21)</b></a>
+  <a href="https://github.com/s0ng1v/BatterySentinel/releases/download/v2.1.21/BatterySentinel-Setup-v2.1.21.exe"><b>Download (v2.1.21)</b></a>
   ·
-  <a href="https://atomgit.com/gcw_dkdsv0bD/Octans/releases/download/v2.1.21/Octans-Setup-v2.1.21.exe">CN Mirror</a>
+  <a href="https://atomgit.com/gcw_dkdsv0bD/BatterySentinel/releases/download/v2.1.21/BatterySentinel-Setup-v2.1.21.exe">CN Mirror</a>
   ·
   <a href="#supported-brands--devices">Supported Devices</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/s0ng1v/Octans/releases/download/v2.1.21/Octans-Setup-v2.1.21.exe"><img alt="Download v2.1.21" src="https://img.shields.io/badge/download-v2.1.21-E05D44"></a>
-  <a href="https://github.com/s0ng1v/Octans/releases"><img alt="Total Downloads" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/s0ng1v/Octans/badges/downloads-en.json"></a>
+  <a href="https://github.com/s0ng1v/BatterySentinel/releases/download/v2.1.21/BatterySentinel-Setup-v2.1.21.exe"><img alt="Download v2.1.21" src="https://img.shields.io/badge/download-v2.1.21-E05D44"></a>
+  <a href="https://github.com/s0ng1v/BatterySentinel/releases"><img alt="Total Downloads" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/s0ng1v/BatterySentinel/badges/downloads-en.json"></a>
   <a href="LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-007EC6"></a>
   <img alt="Platform Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-007EC6">
   <img alt="Idle CPU 0%" src="https://img.shields.io/badge/CPU-0%25-44CC11">
@@ -34,47 +34,47 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/391363?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-391363" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/391363/daily?language=C" alt="s0ng1v%2FOctans | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/391363?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-391363" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/391363/daily?language=C" alt="s0ng1v%2FBatterySentinel | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
-  <img alt="Octans Real-time Wireless Peripheral Battery Overview" src="assets/screenshots/octans-banner-en.png" width="100%">
+  <img alt="BatterySentinel Real-time Wireless Peripheral Battery Overview" src="assets/screenshots/batterysentinel-banner-en.png" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Octans / Nebula / Pulsar Three Tray Icon Styles Comparison" src="assets/screenshots/octans-styles-en.png" width="100%">
+  <img alt="BatterySentinel / Nebula / Pulsar Three Tray Icon Styles Comparison" src="assets/screenshots/batterysentinel-styles-en.png" width="100%">
 </p>
 
 ---
 
 ## Highlights
 
-- **Automatic device recognition**. After a successful battery reading, Octans remembers compatible detection methods locally. On subsequent launches and after updates, it tries these methods first and shows live readings while continuing to discover new devices. If you change receivers or a query fails, Octans tries other compatible methods automatically.
+- **Automatic device recognition**. After a successful battery reading, BatterySentinel remembers compatible detection methods locally. On subsequent launches and after updates, it tries these methods first and shows live readings while continuing to discover new devices. If you change receivers or a query fails, BatterySentinel tries other compatible methods automatically.
 - **At-a-Glance Taskbar Battery**: Click any device card in the panel to pin it directly to the Windows system tray or render live battery capsules directly on the taskbar (with multi-monitor selection and a standalone taskbar-only mode).
-- **Ultra-Low Resource Footprint**: Typically uses **0% CPU** and **< 5 MB RAM** at idle. Memory use can rise briefly when icons change or the panel opens. Octans loads no 3D graphics drivers or browser runtimes. Panel buffers are released automatically when hidden, with zero telemetry (automatic checks run at 24-hour intervals by default on new installations. Upgrades preserve your preference).
+- **Ultra-Low Resource Footprint**: Typically uses **0% CPU** and **< 5 MB RAM** at idle. Memory use can rise briefly when icons change or the panel opens. BatterySentinel loads no 3D graphics drivers or browser runtimes. Panel buffers are released automatically when hidden, with zero telemetry (automatic checks run at 24-hour intervals by default on new installations. Upgrades preserve your preference).
 - **Plug-and-Play**: Supports **110+ mainstream brands** of 2.4G wireless mice, keyboards, headsets, and gamepads, automatically tracking USB 2.4G receiver hot-plug events and Windows sleep/wake cycles with no vendor driver software required.
 
 ---
 
 ## Download & Install
 
-Download the installer **`Octans-Setup-v2.1.21.exe`** and double-click to install (supports silent startup at login and standard Windows uninstallation):
+Download the installer **`BatterySentinel-Setup-v2.1.21.exe`** and double-click to install (supports silent startup at login and standard Windows uninstallation):
 
 | Channel | Description | Link |
 |---|---|---|
-| **GitHub Releases (Recommended)** | Official global releases & version archive | [Download Octans-Setup-v2.1.21.exe](https://github.com/s0ng1v/Octans/releases/download/v2.1.21/Octans-Setup-v2.1.21.exe) · [Releases Page](https://github.com/s0ng1v/Octans/releases/latest) |
-| **CN Mirror (AtomGit)** | High-speed direct download in Mainland China without login | [Download Octans-Setup-v2.1.21.exe](https://atomgit.com/gcw_dkdsv0bD/Octans/releases/download/v2.1.21/Octans-Setup-v2.1.21.exe) · [All Releases](https://atomgit.com/gcw_dkdsv0bD/Octans/releases) |
+| **GitHub Releases (Recommended)** | Official global releases & version archive | [Download BatterySentinel-Setup-v2.1.21.exe](https://github.com/s0ng1v/BatterySentinel/releases/download/v2.1.21/BatterySentinel-Setup-v2.1.21.exe) · [Releases Page](https://github.com/s0ng1v/BatterySentinel/releases/latest) |
+| **CN Mirror (AtomGit)** | High-speed direct download in Mainland China without login | [Download BatterySentinel-Setup-v2.1.21.exe](https://atomgit.com/gcw_dkdsv0bD/BatterySentinel/releases/download/v2.1.21/BatterySentinel-Setup-v2.1.21.exe) · [All Releases](https://atomgit.com/gcw_dkdsv0bD/BatterySentinel/releases) |
 
 Installer **2.60 MiB** (2,721,695 bytes) · App **941.5 KiB** · CLI **328 KiB**.
 
 > **Tips**:
 > 1. If Windows hides the newly installed tray icon inside the `^` overflow menu, drag it out to the taskbar once to keep it permanently visible.
 > 2. Right-click a device card, tray icon, or taskbar indicator to rename the device or change its theme, icon, style, and size. Open **Device settings** for low-battery alerts, polling interval (15 seconds by default), and display location.
-> 3. Open **… → Global settings** in the top right of the panel to manage startup, update checks, and language. Selecting a global theme or polling interval applies just that setting to all devices. When you check for updates or click Update in **About Octans**, Octans checks AtomGit and GitHub for the newest verifiable stable release. It verifies the SHA-256 checksum before installation and checks the installed app version before relaunching.
+> 3. Open **… → Global settings** in the top right of the panel to manage startup, update checks, and language. Selecting a global theme or polling interval applies just that setting to all devices. When you check for updates or click Update in **About BatterySentinel**, BatterySentinel checks AtomGit and GitHub for the newest verifiable stable release. It verifies the SHA-256 checksum before installation and checks the installed app version before relaunching.
 > 4. Place the taskbar indicator at either edge or on either side of the app icons. Customize its position, background opacity, corner radius, and battery digits. With the percentage visible, drag **Icon gap** in global or device settings for a live preview. The range is −6 to 12 (default 2). Negative values center the icon and text together on horizontal taskbars. Vertical taskbars treat negative values as zero. Nebula icons can match the theme or stay white.
 > 5. In **Global settings → AI device setup**, enter each device’s brand, model and connection. Follow the guided diagnostics for each device. Review the raw reports, then choose **Copy prompt** to copy the complete reports for your coding agent.
 > 6. In **Settings → Support ticket**, device requests and bug reports use the same read-only diagnostics. Suggestions need no report. Nothing is uploaded automatically. Paste the report or attach the full .txt file on GitHub and review it before submitting.
-> 7. For standalone diagnostics, open **Global settings → Device diagnostics** above the ticket entry. You can also open **Octans 设备诊断 (Diagnostics)** from the Start menu or double-click `Octans-Diagnostics.cmd` in the installation folder. Select the device type and connection to start recording. Unplug and reconnect the receiver or cable for that device, or reconnect it over Bluetooth. If you cannot reconnect or the wizard does not advance, choose **Skip to full scan**. Check the report for information about other peripherals before sharing it. Confirm each step after switching power or connecting the cable. Skip steps that do not apply. For stale readings, keep Octans running and leave the last step open until the battery changes.
+> 7. For standalone diagnostics, open **Global settings → Device diagnostics** above the ticket entry. You can also open **BatterySentinel 设备诊断 (Diagnostics)** from the Start menu or double-click `BatterySentinel-Diagnostics.cmd` in the installation folder. Select the device type and connection to start recording. Unplug and reconnect the receiver or cable for that device, or reconnect it over Bluetooth. If you cannot reconnect or the wizard does not advance, choose **Skip to full scan**. Check the report for information about other peripherals before sharing it. Confirm each step after switching power or connecting the cable. Skip steps that do not apply. For stale readings, keep BatterySentinel running and leave the last step open until the battery changes.
 
 ---
 
@@ -116,7 +116,7 @@ See [docs/当前已支持外设清单.md](docs/当前已支持外设清单.md) f
 ### Architecture & Lightweight Design
 
 - **Pure Native Zero-Dependency Stack**: C11 backend protocol engine with Win32 + Direct2D / DirectWrite lightweight software rendering (avoiding persistent D3D11/GPU module loading and unbinding IME from non-input windows); zero Electron / Chromium / WebView2 / .NET / `libstdc++` runtime dependencies.
-- **Tiny Footprint**: `Octans.exe` is only ~**941.5 KiB**, and the standalone CLI `octans-cli.exe` is ~**328 KiB**.
+- **Tiny Footprint**: `BatterySentinel.exe` is only ~**941.5 KiB**, and the standalone CLI `batterysentinel-cli.exe` is ~**328 KiB**.
 - **On-Demand Cleanup & Zero Static Network Imports**: Releases off-screen panel surfaces and trims working set when collapsed; zero static network DLL imports in PE tables (`winhttp.dll` and `bcrypt.dll` are dynamically loaded only during update checks/downloads and immediately unloaded afterward).
 
 ### Repository Layout
@@ -128,7 +128,7 @@ ui/         Native Win32 / Direct2D / DirectWrite UI, liquid wave renderer & tra
 app/        Desktop application entrypoint (single-instance mutex, hot-plug/power events, worker loop)
 cli/        Standalone headless CLI tool (list --json, test-rule, probe --dump)
 include/    Stable C ABI headers and version definitions
-assets/     Octans brand visual assets and multi-DPI icons
+assets/     BatterySentinel brand visual assets and multi-DPI icons
 installer/  Inno Setup script and one-click packaging script
 tests/      Unit tests covering protocol parsing, scan replay, table lookup, deduplication, ABI and updater behavior (7956 assertions)
 ```
@@ -138,15 +138,15 @@ tests/      Unit tests covering protocol parsing, scan replay, table lookup, ded
 Requires Windows 10/11 and the LLVM-MinGW (UCRT) toolchain (plus Inno Setup 6 for packaging):
 
 ```powershell
-# Build CLI, run all 7956 unit test assertions, and build build\Octans.exe
+# Build CLI, run all 7956 unit test assertions, and build build\BatterySentinel.exe
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
-# Build and package the Windows installer (outputs dist\Octans-Setup-v2.1.21.exe)
+# Build and package the Windows installer (outputs dist\BatterySentinel-Setup-v2.1.21.exe)
 powershell -ExecutionPolicy Bypass -File .\installer\package.ps1
 
 # Build and launch the hardware-free UI preview demo
 powershell -ExecutionPolicy Bypass -File .\ui\build_ui.ps1
-.\build\octans_ui_demo.exe
+.\build\batterysentinel_ui_demo.exe
 ```
 
 ---
@@ -154,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File .\ui\build_ui.ps1
 ## License & Trademark
 
 - **Source Code License**: Source code is licensed under [GNU General Public License v3.0 (GPL-3.0-only)](LICENSE). Any modified or redistributed versions must disclose full source code under the same GPL-3.0 terms.
-- **Brand & Visual Assets Reserved**: The `Octans` name, logo, wordmark, app icons, and screenshot assets (all brand visual files under `assets/`) are **excluded from GPL-3.0 with all rights reserved** — see [TRADEMARK.md](TRADEMARK.md). Derivatives must remove and replace them with independent branding.
+- **Brand & Visual Assets Reserved**: The `BatterySentinel` name, logo, wordmark, app icons, and screenshot assets (all brand visual files under `assets/`) are **excluded from GPL-3.0 with all rights reserved** — see [TRADEMARK.md](TRADEMARK.md). Derivatives must remove and replace them with independent branding.
 - **Copyright & Commercial Licensing**: Copyright `s0ng1v`. Contact the author for non-GPL commercial licensing.
 
 ---

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <wctype.h>
 
-uint64_t octans_hotplug_path_key(const wchar_t *s) {
+uint64_t batterysentinel_hotplug_path_key(const wchar_t *s) {
     uint64_t h = 14695981039346656037ULL;
     for (; *s; ++s) {
         wchar_t c = towlower(*s);
@@ -24,7 +24,7 @@ uint64_t octans_hotplug_path_key(const wchar_t *s) {
     return h;
 }
 
-int octans_hotplug_changed(octans_hotplug_snapshot_t *prev) {
+int batterysentinel_hotplug_changed(batterysentinel_hotplug_snapshot_t *prev) {
     if (!prev) return 1;
 
     GUID hid_guid;
@@ -58,7 +58,7 @@ int octans_hotplug_changed(octans_hotplug_snapshot_t *prev) {
     const wchar_t *p = buf;
     while (*p != L'\0') {
         /* CM may return the same path set in a different order. */
-        h += octans_hotplug_path_key(p);
+        h += batterysentinel_hotplug_path_key(p);
         ++count;
         p += wcslen(p) + 1;
     }

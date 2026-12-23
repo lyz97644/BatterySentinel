@@ -1,18 +1,18 @@
-#ifndef OCTANS_UI_BRAND_H
-#define OCTANS_UI_BRAND_H
+#ifndef BATTERYSENTINEL_UI_BRAND_H
+#define BATTERYSENTINEL_UI_BRAND_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 /**
- * Draw the full Octans vector wordmark (tapered O-ring + polar star + "ctans")
- * fitted inside `bounds` (left-aligned, vertically centered).
+ * Draw the full BatterySentinel vector wordmark ("LYZ · Leo Sentinel" emblem +
+ * LYZ monogram letters) fitted inside `bounds` (left-aligned, vertically centered).
  *
- * `progress` in [0.0f .. 1.0f] drives the synchronized writing entrance animation
- * where the O-ring, polar star, and all letter strokes draw simultaneously.
+ * `progress` in [0.0f .. 1.0f] drives the entrance animation where the emblem and
+ * the L -> Y -> Z letter strokes draw in sequence.
  */
-void DrawOctansWordmark(
+void DrawBatterySentinelWordmark(
     ID2D1Factory *factory,
     ID2D1RenderTarget *rt,
     const D2D1_RECT_F &bounds,
@@ -22,13 +22,14 @@ void DrawOctansWordmark(
 );
 
 /**
- * Draw the standalone Octans O-mark + polar star logo centered at `(cx, cy)`
- * with outer radius `radius` and completely transparent background (no backdrop).
+ * Draw the standalone BatterySentinel emblem (shield + battery + "L" monogram +
+ * charging bolt) centered at `(cx, cy)` with outer radius `radius` and completely
+ * transparent background (no backdrop).
  *
- * Set `compact_tray = true` for crisp taskbar-optimized proportions/contrast,
- * or `false` for panel empty-state display with brand gradients and polar star accent.
+ * Set `compact_tray = true` for a single-ink taskbar-optimized variant (shield
+ * outline only), or `false` for the full-color panel/about display.
  */
-void DrawOctansLogo(
+void DrawBatterySentinelLogo(
     ID2D1Factory *factory,
     ID2D1RenderTarget *rt,
     float cx,
@@ -40,6 +41,6 @@ void DrawOctansLogo(
     float alpha
 );
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_BRAND_H */
+#endif /* BATTERYSENTINEL_UI_BRAND_H */

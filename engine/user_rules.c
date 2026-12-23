@@ -16,7 +16,7 @@
 
 typedef struct tpl_map_entry {
     const char *name;
-    octans_proto_variant_t variant;
+    batterysentinel_proto_variant_t variant;
 } tpl_map_entry_t;
 
 static const tpl_map_entry_t k_tpl_map[] = {
@@ -72,14 +72,14 @@ static const tpl_map_entry_t k_tpl_map[] = {
     {"flydigi_v2",        VAR_INDEP_FLYDIGI_V2}
 };
 
-const char *octans_variant_to_template_name(octans_proto_variant_t v) {
+const char *batterysentinel_variant_to_template_name(batterysentinel_proto_variant_t v) {
     for (size_t i = 0; i < sizeof(k_tpl_map) / sizeof(k_tpl_map[0]); ++i) {
         if (k_tpl_map[i].variant == v) return k_tpl_map[i].name;
     }
     return NULL;
 }
 
-octans_proto_variant_t octans_template_name_to_variant(const char *name) {
+batterysentinel_proto_variant_t batterysentinel_template_name_to_variant(const char *name) {
     if (!name || !name[0]) return VAR_NONE;
     for (size_t i = 0; i < sizeof(k_tpl_map) / sizeof(k_tpl_map[0]); ++i) {
         if (_stricmp(k_tpl_map[i].name, name) == 0) return k_tpl_map[i].variant;
@@ -137,35 +137,35 @@ static size_t parse_hex_bytes(const char *s, uint8_t *out, size_t max_bytes) {
     return count;
 }
 
-static octans_device_kind_t parse_kind_str(const char *s) {
-    if (!s) return OCTANS_DEV_OTHER;
-    if (_stricmp(s, "mouse") == 0) return OCTANS_DEV_MOUSE;
-    if (_stricmp(s, "keyboard") == 0 || _stricmp(s, "kb") == 0) return OCTANS_DEV_KEYBOARD;
-    if (_stricmp(s, "headset") == 0) return OCTANS_DEV_HEADSET;
-    if (_stricmp(s, "earbuds") == 0) return OCTANS_DEV_EARBUDS;
-    if (_stricmp(s, "gamepad") == 0) return OCTANS_DEV_GAMEPAD;
-    if (_stricmp(s, "stylus") == 0) return OCTANS_DEV_STYLUS;
-    if (_stricmp(s, "speaker") == 0) return OCTANS_DEV_SPEAKER;
-    return OCTANS_DEV_OTHER;
+static batterysentinel_device_kind_t parse_kind_str(const char *s) {
+    if (!s) return BATTERYSENTINEL_DEV_OTHER;
+    if (_stricmp(s, "mouse") == 0) return BATTERYSENTINEL_DEV_MOUSE;
+    if (_stricmp(s, "keyboard") == 0 || _stricmp(s, "kb") == 0) return BATTERYSENTINEL_DEV_KEYBOARD;
+    if (_stricmp(s, "headset") == 0) return BATTERYSENTINEL_DEV_HEADSET;
+    if (_stricmp(s, "earbuds") == 0) return BATTERYSENTINEL_DEV_EARBUDS;
+    if (_stricmp(s, "gamepad") == 0) return BATTERYSENTINEL_DEV_GAMEPAD;
+    if (_stricmp(s, "stylus") == 0) return BATTERYSENTINEL_DEV_STYLUS;
+    if (_stricmp(s, "speaker") == 0) return BATTERYSENTINEL_DEV_SPEAKER;
+    return BATTERYSENTINEL_DEV_OTHER;
 }
 
-static octans_conn_kind_t parse_conn_str(const char *s) {
-    if (!s) return OCTANS_CONN_DONGLE_24G;
-    if (_stricmp(s, "bluetooth") == 0 || _stricmp(s, "bt") == 0) return OCTANS_CONN_BLUETOOTH;
-    if (_stricmp(s, "wired") == 0 || _stricmp(s, "usb") == 0) return OCTANS_CONN_WIRED;
-    if (_stricmp(s, "nearlink") == 0) return OCTANS_CONN_NEARLINK;
-    return OCTANS_CONN_DONGLE_24G;
+static batterysentinel_conn_kind_t parse_conn_str(const char *s) {
+    if (!s) return BATTERYSENTINEL_CONN_DONGLE_24G;
+    if (_stricmp(s, "bluetooth") == 0 || _stricmp(s, "bt") == 0) return BATTERYSENTINEL_CONN_BLUETOOTH;
+    if (_stricmp(s, "wired") == 0 || _stricmp(s, "usb") == 0) return BATTERYSENTINEL_CONN_WIRED;
+    if (_stricmp(s, "nearlink") == 0) return BATTERYSENTINEL_CONN_NEARLINK;
+    return BATTERYSENTINEL_CONN_DONGLE_24G;
 }
 
-static void init_user_rule(octans_user_rule_t *r, const char *section) {
+static void init_user_rule(batterysentinel_user_rule_t *r, const char *section) {
     memset(r, 0, sizeof(*r));
     if (section) {
         strncpy(r->section, section, sizeof(r->section) - 1);
     }
     r->pid = 0xFFFFu;
     r->interface_num = -1;
-    r->kind = OCTANS_DEV_OTHER;
-    r->conn = OCTANS_CONN_DONGLE_24G;
+    r->kind = BATTERYSENTINEL_DEV_OTHER;
+    r->conn = BATTERYSENTINEL_CONN_DONGLE_24G;
     r->tx = TX_OUTPUT_REPORT;
     r->batt_offset = -1;
     r->batt_mode = RULE_BATT_PERCENT;
@@ -174,11 +174,11 @@ static void init_user_rule(octans_user_rule_t *r, const char *section) {
     r->chg_eq = -1;
 }
 
-static void apply_rule_kv(octans_user_rule_t *r, const wchar_t *wkey, const wchar_t *wval) {
+static void apply_rule_kv(batterysentinel_user_rule_t *r, const wchar_t *wkey, const wchar_t *wval) {
     char key[64];
     char val[256];
-    octans_wide_to_utf8(wkey, key, sizeof(key));
-    octans_wide_to_utf8(wval, val, sizeof(val));
+    batterysentinel_wide_to_utf8(wkey, key, sizeof(key));
+    batterysentinel_wide_to_utf8(wval, val, sizeof(val));
 
     if (_stricmp(key, "name") == 0) {
         wcsncpy(r->name, wval, 63);
@@ -203,7 +203,7 @@ static void apply_rule_kv(octans_user_rule_t *r, const wchar_t *wkey, const wcha
     } else if (_stricmp(key, "auto") == 0) {
         r->is_auto = (atoi(val) != 0);
     } else if (_stricmp(key, "proto") == 0 || _stricmp(key, "template") == 0) {
-        r->template_variant = octans_template_name_to_variant(val);
+        r->template_variant = batterysentinel_template_name_to_variant(val);
     } else if (_stricmp(key, "tx") == 0) {
         if (_stricmp(val, "feature") == 0) r->tx = TX_FEATURE;
         else if (_stricmp(val, "output_intr") == 0 || _stricmp(val, "intr") == 0) r->tx = TX_OUTPUT_INTR;
@@ -241,7 +241,7 @@ static void apply_rule_kv(octans_user_rule_t *r, const wchar_t *wkey, const wcha
     }
 }
 
-static int rule_is_usable(const octans_user_rule_t *r) {
+static int rule_is_usable(const batterysentinel_user_rule_t *r) {
     if (!r || r->vid == 0u) return 0;
     if (r->template_variant != VAR_NONE) return 1;
     if (r->batt_offset >= 0 && r->batt_offset < 96) return 1;
@@ -249,8 +249,8 @@ static int rule_is_usable(const octans_user_rule_t *r) {
 }
 
 /* At capacity a generated rule must never crowd out an explicit rule. */
-void octans_user_rules_append(octans_user_rule_t *out, size_t *count, size_t max_rules,
-                              const octans_user_rule_t *cur) {
+void batterysentinel_user_rules_append(batterysentinel_user_rule_t *out, size_t *count, size_t max_rules,
+                              const batterysentinel_user_rule_t *cur) {
     if (!rule_is_usable(cur)) return;
     if (*count == max_rules) {
         if (cur->is_auto) return;
@@ -263,13 +263,13 @@ void octans_user_rules_append(octans_user_rule_t *out, size_t *count, size_t max
     out[(*count)++] = *cur;
 }
 
-size_t octans_user_rules_parse_text(const wchar_t *ini_text,
-                                    octans_user_rule_t *out,
+size_t batterysentinel_user_rules_parse_text(const wchar_t *ini_text,
+                                    batterysentinel_user_rule_t *out,
                                     size_t max_rules) {
     if (!ini_text || !out || max_rules == 0) return 0;
 
     size_t count = 0;
-    octans_user_rule_t cur;
+    batterysentinel_user_rule_t cur;
     int in_section = 0;
 
     const wchar_t *p = ini_text;
@@ -294,9 +294,9 @@ size_t octans_user_rules_parse_text(const wchar_t *ini_text,
             wchar_t *rb = wcschr(line, L']');
             if (!rb) continue;
             *rb = L'\0';
-            if (in_section) octans_user_rules_append(out, &count, max_rules, &cur);
+            if (in_section) batterysentinel_user_rules_append(out, &count, max_rules, &cur);
             char sec_u8[64];
-            octans_wide_to_utf8(line + 1, sec_u8, sizeof(sec_u8));
+            batterysentinel_wide_to_utf8(line + 1, sec_u8, sizeof(sec_u8));
             init_user_rule(&cur, sec_u8);
             in_section = 1;
             continue;
@@ -319,12 +319,12 @@ size_t octans_user_rules_parse_text(const wchar_t *ini_text,
         }
     }
 
-    if (in_section) octans_user_rules_append(out, &count, max_rules, &cur);
+    if (in_section) batterysentinel_user_rules_append(out, &count, max_rules, &cur);
     return count;
 }
 
-size_t octans_user_rules_load_file(const wchar_t *ini_path,
-                                   octans_user_rule_t *out,
+size_t batterysentinel_user_rules_load_file(const wchar_t *ini_path,
+                                   batterysentinel_user_rule_t *out,
                                    size_t max_rules) {
     if (!ini_path || !out || max_rules == 0) return 0;
 
@@ -391,13 +391,13 @@ size_t octans_user_rules_load_file(const wchar_t *ini_path,
     free(raw);
     if (!wbuf) return 0;
 
-    size_t n = octans_user_rules_parse_text(wbuf, out, max_rules);
+    size_t n = batterysentinel_user_rules_parse_text(wbuf, out, max_rules);
     free(wbuf);
     return n;
 }
 
-int octans_user_rule_matches_iface(const octans_user_rule_t *r,
-                                   const octans_hid_info_t *info) {
+int batterysentinel_user_rule_matches_iface(const batterysentinel_user_rule_t *r,
+                                   const batterysentinel_hid_info_t *info) {
     if (!r || !info) return 0;
     if (r->vid != 0xFFFFu && info->vid != r->vid) return 0;
     if (r->pid != 0xFFFFu && info->pid != r->pid) return 0;
@@ -407,7 +407,7 @@ int octans_user_rule_matches_iface(const octans_user_rule_t *r,
     return 1;
 }
 
-int octans_user_rule_build_req(const octans_user_rule_t *r,
+int batterysentinel_user_rule_build_req(const batterysentinel_user_rule_t *r,
                                size_t iface_report_len,
                                uint8_t *out_buf,
                                size_t out_cap,
@@ -424,21 +424,21 @@ int octans_user_rule_build_req(const octans_user_rule_t *r,
     }
 
     if (r->checksum_kind == RULE_CKSUM_XOR_ALL && send_len >= 2u) {
-        out_buf[send_len - 1u] = octans_crc_xor(out_buf, 0u, send_len - 2u);
+        out_buf[send_len - 1u] = batterysentinel_crc_xor(out_buf, 0u, send_len - 2u);
     } else if (r->checksum_kind == RULE_CKSUM_COMPX_55 && send_len >= 17u) {
-        out_buf[16] = octans_crc_compx(out_buf);
+        out_buf[16] = batterysentinel_crc_compx(out_buf);
     } else if (r->checksum_kind == RULE_CKSUM_SUM_MOD256 && send_len >= 2u) {
-        out_buf[send_len - 1u] = octans_crc_sum_range(out_buf, 0u, send_len - 2u);
+        out_buf[send_len - 1u] = batterysentinel_crc_sum_range(out_buf, 0u, send_len - 2u);
     }
 
     *out_len = send_len;
     return 1;
 }
 
-int octans_user_rule_parse_reply(const octans_user_rule_t *r,
+int batterysentinel_user_rule_parse_reply(const batterysentinel_user_rule_t *r,
                                  const uint8_t *buf,
                                  size_t len,
-                                 octans_proto_reading_t *out) {
+                                 batterysentinel_proto_reading_t *out) {
     if (!r || !buf || !out || r->batt_offset < 0) return 0;
     if (r->resp_head_len > 0) {
         if (len < r->resp_head_len) return 0;
@@ -471,20 +471,20 @@ int octans_user_rule_parse_reply(const octans_user_rule_t *r,
         est = 1;
         break;
     case RULE_BATT_SCALE255:
-        pct = octans_clamp_percent(octans_round_div((uint32_t)buf[off] * 100u, 255u));
+        pct = batterysentinel_clamp_percent(batterysentinel_round_div((uint32_t)buf[off] * 100u, 255u));
         break;
     case RULE_BATT_MV_BE:
         if (off + 1u >= len) return 0;
         mv = (uint16_t)(((uint16_t)buf[off] << 8) | buf[off + 1u]);
         if (mv < 2500u || mv > 4600u) return 0;
-        pct = octans_mv_to_percent(mv, CURVE_SOLAAR_13PT);
+        pct = batterysentinel_mv_to_percent(mv, CURVE_SOLAAR_13PT);
         est = 1;
         break;
     case RULE_BATT_MV_LE:
         if (off + 1u >= len) return 0;
         mv = (uint16_t)(((uint16_t)buf[off + 1u] << 8) | buf[off]);
         if (mv < 2500u || mv > 4600u) return 0;
-        pct = octans_mv_to_percent(mv, CURVE_SOLAAR_13PT);
+        pct = batterysentinel_mv_to_percent(mv, CURVE_SOLAAR_13PT);
         est = 1;
         break;
     default:
@@ -494,13 +494,13 @@ int octans_user_rule_parse_reply(const octans_user_rule_t *r,
     out->battery_percent = (int8_t)pct;
     out->voltage_mv = mv;
     out->is_estimated = est;
-    out->power_state = OCTANS_PWR_DISCHARGING;
+    out->power_state = BATTERYSENTINEL_PWR_DISCHARGING;
 
     if (r->chg_offset >= 0 && (size_t)r->chg_offset < len) {
         uint8_t cb = buf[(size_t)r->chg_offset];
         int chg = (r->chg_eq >= 0) ? (cb == (uint8_t)r->chg_eq) : ((cb & r->chg_mask) != 0u);
         if (chg) {
-            out->power_state = (pct >= 100) ? OCTANS_PWR_FULL : OCTANS_PWR_CHARGING;
+            out->power_state = (pct >= 100) ? BATTERYSENTINEL_PWR_FULL : BATTERYSENTINEL_PWR_CHARGING;
         }
     }
 
@@ -508,7 +508,7 @@ int octans_user_rule_parse_reply(const octans_user_rule_t *r,
     return 1;
 }
 
-static int find_template_entry(octans_proto_variant_t var, proto_entry_t *out) {
+static int find_template_entry(batterysentinel_proto_variant_t var, proto_entry_t *out) {
     for (size_t i = 0; i < g_protocols_count; ++i) {
         if (g_protocols[i].variant == var) {
             *out = g_protocols[i];
@@ -518,14 +518,14 @@ static int find_template_entry(octans_proto_variant_t var, proto_entry_t *out) {
     return 0;
 }
 
-static void init_reading_from_rule(const octans_user_rule_t *r,
-                                   const octans_hid_info_t *info,
-                                   octans_proto_reading_t *out) {
-    octans_reading_init(out);
+static void init_reading_from_rule(const batterysentinel_user_rule_t *r,
+                                   const batterysentinel_hid_info_t *info,
+                                   batterysentinel_proto_reading_t *out) {
+    batterysentinel_reading_init(out);
     out->vid = info->vid;
     out->pid = info->pid;
     out->kind = r->kind;
-    out->conn = info->is_bluetooth ? OCTANS_CONN_BLUETOOTH : r->conn;
+    out->conn = info->is_bluetooth ? BATTERYSENTINEL_CONN_BLUETOOTH : r->conn;
     if (r->brand[0]) {
         wcsncpy(out->brand, r->brand, 31);
         out->brand[31] = L'\0';
@@ -547,10 +547,10 @@ static void init_reading_from_rule(const octans_user_rule_t *r,
     snprintf(out->source_tag, sizeof(out->source_tag), "rule:%s", r->section);
 }
 
-int octans_user_rule_query_iface(const octans_user_rule_t *r,
-                                 const octans_hid_info_t *info,
+int batterysentinel_user_rule_query_iface(const batterysentinel_user_rule_t *r,
+                                 const batterysentinel_hid_info_t *info,
                                  uint32_t listen_ms,
-                                 octans_proto_reading_t *out,
+                                 batterysentinel_proto_reading_t *out,
                                  uint8_t *raw_reply_out,
                                  size_t raw_reply_cap,
                                  size_t *raw_reply_len) {
@@ -567,7 +567,7 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
         pe.interface_num = (int16_t)info->interface_num;
         pe.kind = r->kind;
         pe.conn = r->conn;
-        int res = octans_proto_query_iface(&pe, info, listen_ms, 0, out);
+        int res = batterysentinel_proto_query_iface(&pe, info, listen_ms, 0, out);
         if (res) {
             if (r->name[0]) {
                 wcsncpy(out->name, r->name, 63);
@@ -590,12 +590,12 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
     int want_write = (r->tx != TX_LISTEN && r->tx != TX_FEATURE && r->req_hex_len > 0) ? 1 : 0;
     int want_read = (r->tx != TX_FEATURE || info->input_len > 0) ? 1 : 0;
 
-    octans_hid_dev_t dev;
-    if (octans_hid_open(info->path, want_write, want_read, &dev) < 0) {
+    batterysentinel_hid_dev_t dev;
+    if (batterysentinel_hid_open(info->path, want_write, want_read, &dev) < 0) {
         return 0;
     }
     if (want_write && !dev.can_write) {
-        octans_hid_close(&dev);
+        batterysentinel_hid_close(&dev);
         return 0;
     }
 
@@ -606,14 +606,14 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
         uint64_t deadline = GetTickCount64() + (listen_ms ? listen_ms : 250u);
         while (GetTickCount64() < deadline) {
             uint64_t rem = deadline - GetTickCount64();
-            int n = octans_hid_read_input(&dev, resp, sizeof(resp), (uint32_t)(rem > 80u ? 80u : rem));
+            int n = batterysentinel_hid_read_input(&dev, resp, sizeof(resp), (uint32_t)(rem > 80u ? 80u : rem));
             if (n > 0) {
                 if (raw_reply_out && raw_reply_len && *raw_reply_len == 0) {
                     size_t cp = (size_t)n < raw_reply_cap ? (size_t)n : raw_reply_cap;
                     memcpy(raw_reply_out, resp, cp);
                     *raw_reply_len = cp;
                 }
-                if (octans_user_rule_parse_reply(r, resp, (size_t)n, out)) {
+                if (batterysentinel_user_rule_parse_reply(r, resp, (size_t)n, out)) {
                     ok = 1;
                     break;
                 }
@@ -628,13 +628,13 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
             ? r->resp_head[0]
             : (r->req_hex_len > 0 ? r->req[0] : 0x00u);
         if (r->req_hex_len > 0) {
-            if (dev.can_read) octans_hid_drain(&dev, 16);
-            if (octans_user_rule_build_req(r, flen, req, sizeof(req), &send_len) &&
-                octans_hid_set_feature(&dev, req, send_len) == 0) {
+            if (dev.can_read) batterysentinel_hid_drain(&dev, 16);
+            if (batterysentinel_user_rule_build_req(r, flen, req, sizeof(req), &send_len) &&
+                batterysentinel_hid_set_feature(&dev, req, send_len) == 0) {
                 Sleep(60);
-                int n = octans_hid_get_feature(&dev, get_rid, resp, flen);
+                int n = batterysentinel_hid_get_feature(&dev, get_rid, resp, flen);
                 if (n <= 0 && get_rid != req[0]) {
-                    n = octans_hid_get_feature(&dev, req[0], resp, flen);
+                    n = batterysentinel_hid_get_feature(&dev, req[0], resp, flen);
                 }
                 if (n > 0) {
                     if (raw_reply_out && raw_reply_len && *raw_reply_len == 0) {
@@ -642,18 +642,18 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
                         memcpy(raw_reply_out, resp, cp);
                         *raw_reply_len = cp;
                     }
-                    if (octans_user_rule_parse_reply(r, resp, (size_t)n, out)) ok = 1;
+                    if (batterysentinel_user_rule_parse_reply(r, resp, (size_t)n, out)) ok = 1;
                 }
                 if (!ok && dev.can_read) {
                     for (int t = 0; t < 3; ++t) {
-                        int rn = octans_hid_read_input(&dev, resp, sizeof(resp), 120u);
+                        int rn = batterysentinel_hid_read_input(&dev, resp, sizeof(resp), 120u);
                         if (rn > 0) {
                             if (raw_reply_out && raw_reply_len && *raw_reply_len == 0) {
                                 size_t cp = (size_t)rn < raw_reply_cap ? (size_t)rn : raw_reply_cap;
                                 memcpy(raw_reply_out, resp, cp);
                                 *raw_reply_len = cp;
                             }
-                            if (octans_user_rule_parse_reply(r, resp, (size_t)rn, out)) {
+                            if (batterysentinel_user_rule_parse_reply(r, resp, (size_t)rn, out)) {
                                 ok = 1;
                                 break;
                             }
@@ -662,37 +662,37 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
                 }
             }
         } else if (dev.feature_len > 0) {
-            int n = octans_hid_get_feature(&dev, get_rid, resp, flen);
+            int n = batterysentinel_hid_get_feature(&dev, get_rid, resp, flen);
             if (n > 0) {
                 if (raw_reply_out && raw_reply_len && *raw_reply_len == 0) {
                     size_t cp = (size_t)n < raw_reply_cap ? (size_t)n : raw_reply_cap;
                     memcpy(raw_reply_out, resp, cp);
                     *raw_reply_len = cp;
                 }
-                if (octans_user_rule_parse_reply(r, resp, (size_t)n, out)) ok = 1;
+                if (batterysentinel_user_rule_parse_reply(r, resp, (size_t)n, out)) ok = 1;
             }
         }
     } else {
         /* TX_OUTPUT_REPORT or TX_OUTPUT_INTR */
-        if (dev.can_read) octans_hid_drain(&dev, 32);
+        if (dev.can_read) batterysentinel_hid_drain(&dev, 32);
         size_t olen = r->req_len ? r->req_len : (dev.output_len ? dev.output_len : 64u);
         if (olen > 128u) olen = 128u;
         uint8_t req[128];
         size_t send_len = 0;
-        if (octans_user_rule_build_req(r, olen, req, sizeof(req), &send_len)) {
+        if (batterysentinel_user_rule_build_req(r, olen, req, sizeof(req), &send_len)) {
             int wrc = (r->tx == TX_OUTPUT_INTR)
-                ? octans_hid_write_output_intr(&dev, req, send_len)
-                : octans_hid_write_output(&dev, req, send_len);
+                ? batterysentinel_hid_write_output_intr(&dev, req, send_len)
+                : batterysentinel_hid_write_output(&dev, req, send_len);
             if (wrc == 0 && dev.can_read) {
                 for (int t = 0; t < 4; ++t) {
-                    int n = octans_hid_read_input(&dev, resp, sizeof(resp), 140u);
+                    int n = batterysentinel_hid_read_input(&dev, resp, sizeof(resp), 140u);
                     if (n > 0) {
                         if (raw_reply_out && raw_reply_len && *raw_reply_len == 0) {
                             size_t cp = (size_t)n < raw_reply_cap ? (size_t)n : raw_reply_cap;
                             memcpy(raw_reply_out, resp, cp);
                             *raw_reply_len = cp;
                         }
-                        if (octans_user_rule_parse_reply(r, resp, (size_t)n, out)) {
+                        if (batterysentinel_user_rule_parse_reply(r, resp, (size_t)n, out)) {
                             ok = 1;
                             break;
                         }
@@ -702,7 +702,7 @@ int octans_user_rule_query_iface(const octans_user_rule_t *r,
         }
     }
 
-    octans_hid_close(&dev);
+    batterysentinel_hid_close(&dev);
     return ok;
 }
 
@@ -715,19 +715,19 @@ static void append_hex_w(const uint8_t *buf, size_t len, wchar_t *out, size_t ou
     else if (out_cap > 0) out[out_cap - 1] = L'\0';
 }
 
-int octans_user_rule_format_ini(const octans_user_rule_t *r, wchar_t *out, size_t out_cap) {
+int batterysentinel_user_rule_format_ini(const batterysentinel_user_rule_t *r, wchar_t *out, size_t out_cap) {
     if (!r || !out || out_cap < 64) return -1;
 
     const char *sec = r->section[0] ? r->section : "Learned_Device";
     const char *kind_s = "other";
     switch (r->kind) {
-    case OCTANS_DEV_MOUSE:    kind_s = "mouse"; break;
-    case OCTANS_DEV_KEYBOARD: kind_s = "keyboard"; break;
-    case OCTANS_DEV_HEADSET:  kind_s = "headset"; break;
-    case OCTANS_DEV_EARBUDS:  kind_s = "earbuds"; break;
-    case OCTANS_DEV_GAMEPAD:  kind_s = "gamepad"; break;
-    case OCTANS_DEV_STYLUS:   kind_s = "stylus"; break;
-    case OCTANS_DEV_SPEAKER:  kind_s = "speaker"; break;
+    case BATTERYSENTINEL_DEV_MOUSE:    kind_s = "mouse"; break;
+    case BATTERYSENTINEL_DEV_KEYBOARD: kind_s = "keyboard"; break;
+    case BATTERYSENTINEL_DEV_HEADSET:  kind_s = "headset"; break;
+    case BATTERYSENTINEL_DEV_EARBUDS:  kind_s = "earbuds"; break;
+    case BATTERYSENTINEL_DEV_GAMEPAD:  kind_s = "gamepad"; break;
+    case BATTERYSENTINEL_DEV_STYLUS:   kind_s = "stylus"; break;
+    case BATTERYSENTINEL_DEV_SPEAKER:  kind_s = "speaker"; break;
     default: break;
     }
 
@@ -752,7 +752,7 @@ int octans_user_rule_format_ini(const octans_user_rule_t *r, wchar_t *out, size_
     }
 
     if (r->template_variant != VAR_NONE) {
-        const char *tn = octans_variant_to_template_name(r->template_variant);
+        const char *tn = batterysentinel_variant_to_template_name(r->template_variant);
         if (tn && pos + 48 < out_cap) {
             pos += (size_t)_snwprintf(out + pos, out_cap - pos, L"proto = %hs\r\n", tn);
         }
@@ -816,7 +816,7 @@ int octans_user_rule_format_ini(const octans_user_rule_t *r, wchar_t *out, size_
     return 0;
 }
 
-int octans_user_rules_save_section(const wchar_t *ini_path, const wchar_t *rule_text) {
+int batterysentinel_user_rules_save_section(const wchar_t *ini_path, const wchar_t *rule_text) {
     if (!ini_path || !ini_path[0] || !rule_text || !rule_text[0]) return -1;
 
     /* Ensure parent directory exists */

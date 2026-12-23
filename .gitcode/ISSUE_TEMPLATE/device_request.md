@@ -13,14 +13,14 @@ labels: enhancement
 - **设备名称与型号**：（例如：GPW 4 / Rainy75 V2 / V9 Turbo+）
 - **连接方式**：（2.4G 接收器 / 蓝牙 / 有线）
 
-### Octans 里的表现
+### BatterySentinel 里的表现
 > 例如，2.4G 下能看到电量，插线后没有充电提示。
 
 ### 官方驱动里的表现（选填）
 > 写下驱动名称和实际显示的状态。例如，E HUB 显示 65%，并显示充电中。
 
 ### 设备诊断（选填）
-> 保持出现问题时的连接方式，在 Windows 开始菜单打开 **Octans 设备诊断 (Diagnostics)**。记事本打开后，把内容复制到这里。也可以双击安装目录里的 `Octans-Diagnostics.cmd`。
+> 保持出现问题时的连接方式，在 Windows 开始菜单打开 **BatterySentinel 设备诊断 (Diagnostics)**。记事本打开后，把内容复制到这里。也可以双击安装目录里的 `BatterySentinel-Diagnostics.cmd`。
 
 ```text
 

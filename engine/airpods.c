@@ -15,24 +15,24 @@
 #include <wctype.h>
 
 /* {8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C}, pid = 2 (DEVPKEY_Device_ContainerId) */
-static const DEVPROPKEY OCTANS_DEVPKEY_CONTAINER_ID = {
+static const DEVPROPKEY BATTERYSENTINEL_DEVPKEY_CONTAINER_ID = {
     {0x8C7ED206u, 0x3F8Au, 0x4827u, {0xB3, 0xAB, 0xAE, 0x9E, 0x1F, 0xAE, 0xFC, 0x6C}},
     2
 };
 
 /* {A45C254E-DF1C-4EFD-8020-67D146A850E0}, pid = 14 (DEVPKEY_Device_FriendlyName) */
-static const DEVPROPKEY OCTANS_DEVPKEY_FRIENDLY_NAME = {
+static const DEVPROPKEY BATTERYSENTINEL_DEVPKEY_FRIENDLY_NAME = {
     {0xA45C254Eu, 0xDF1Cu, 0x4EFDu, {0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}},
     14
 };
 
 /* {83DA6326-97A6-4088-9453-A1923F573B29}, pid = 15 (DEVPKEY_Aep_IsConnected) */
-static const DEVPROPKEY OCTANS_DEVPKEY_AEP_CONNECTED = {
+static const DEVPROPKEY BATTERYSENTINEL_DEVPKEY_AEP_CONNECTED = {
     {0x83DA6326u, 0x97A6u, 0x4088u, {0x94, 0x53, 0xA1, 0x92, 0x3F, 0x57, 0x3B, 0x29}},
     15
 };
 
-#define OCTANS_MAX_APPLE_UNITS 16
+#define BATTERYSENTINEL_MAX_APPLE_UNITS 16
 
 /* ============================================================================
  * String helpers
@@ -131,7 +131,7 @@ static int pid_is_beats(uint16_t pid) {
     }
 }
 
-const wchar_t *octans_apple_model_name(uint16_t pid) {
+const wchar_t *batterysentinel_apple_model_name(uint16_t pid) {
     switch (pid) {
     case 0x2002u: return L"AirPods (1st gen)";
     case 0x2003u: return L"Powerbeats 3";
@@ -175,26 +175,26 @@ static int adv_field_consistent(int8_t a_val, uint8_t a_chg, int8_t b_val, uint8
     return (a_chg == b_chg) ? 1 : 0;
 }
 
-static int adv_components_consistent(const octans_ble_apple_adv_t *a,
-                                     const octans_ble_apple_adv_t *b) {
+static int adv_components_consistent(const batterysentinel_ble_apple_adv_t *a,
+                                     const batterysentinel_ble_apple_adv_t *b) {
     return adv_field_consistent(a->left, a->left_charging, b->left, b->left_charging) &&
            adv_field_consistent(a->right, a->right_charging, b->right, b->right_charging) &&
            adv_field_consistent(a->box, a->box_charging, b->box, b->box_charging);
 }
 
-static int adv_has_shared_component(const octans_ble_apple_adv_t *a,
-                                    const octans_ble_apple_adv_t *b) {
+static int adv_has_shared_component(const batterysentinel_ble_apple_adv_t *a,
+                                    const batterysentinel_ble_apple_adv_t *b) {
     return (a->left >= 0 && b->left >= 0) ||
            (a->right >= 0 && b->right >= 0) ||
            (a->box >= 0 && b->box >= 0);
 }
 
-int octans_apple_pick_best(const octans_ble_apple_adv_t *adverts,
+int batterysentinel_apple_pick_best(const batterysentinel_ble_apple_adv_t *adverts,
                            size_t count,
                            uint16_t pid,
                            int connected,
                            uint64_t now_ms,
-                           octans_ble_apple_adv_t *best) {
+                           batterysentinel_ble_apple_adv_t *best) {
     if (!adverts || !best || count == 0u || !connected) return 0;
 
     const uint64_t active_window_ms = 10000ULL;
@@ -203,7 +203,7 @@ int octans_apple_pick_best(const octans_ble_apple_adv_t *adverts,
 
     int found = 0;
     for (size_t i = 0; i < count; ++i) {
-        const octans_ble_apple_adv_t *a = &adverts[i];
+        const batterysentinel_ble_apple_adv_t *a = &adverts[i];
         if (pid != 0u && a->model != pid) continue;
         const uint64_t age = now_ms >= a->tick_ms ? now_ms - a->tick_ms : 0ULL;
         if (age > max_age_ms || a->rssi < min_rssi) continue;
@@ -233,7 +233,7 @@ int octans_apple_pick_best(const octans_ble_apple_adv_t *adverts,
     const uint64_t best_age = now_ms >= best->tick_ms ? now_ms - best->tick_ms : 0ULL;
     if (best_age < active_window_ms) {
         for (size_t i = 0; i < count; ++i) {
-            const octans_ble_apple_adv_t *a = &adverts[i];
+            const batterysentinel_ble_apple_adv_t *a = &adverts[i];
             if (a->addr == best->addr || a->model != best->model) continue;
             const uint64_t age = now_ms >= a->tick_ms ? now_ms - a->tick_ms : 0ULL;
             if (age >= active_window_ms || a->rssi < min_rssi) continue;
@@ -247,13 +247,13 @@ int octans_apple_pick_best(const octans_ble_apple_adv_t *adverts,
      * component only from a non-expired, consistent sibling report close in both time and RSSI,
      * belonging to the same BLE address or sharing at least one matching component reading. */
     if (!best->single) {
-        const octans_ble_apple_adv_t orig = *best;
+        const batterysentinel_ble_apple_adv_t orig = *best;
         int need_left = orig.left < 0;
         int need_right = orig.right < 0;
         int need_box = orig.box < 0;
         uint64_t left_tick = 0, right_tick = 0, box_tick = 0;
         for (size_t i = 0; i < count; ++i) {
-            const octans_ble_apple_adv_t *a = &adverts[i];
+            const batterysentinel_ble_apple_adv_t *a = &adverts[i];
             if (a->model != orig.model || a->single) continue;
             const uint64_t a_age = now_ms >= a->tick_ms ? now_ms - a->tick_ms : 0ULL;
             if (a_age > max_age_ms || a->rssi < min_rssi) continue;
@@ -310,7 +310,7 @@ static unit_acc_t *acc_for(unit_acc_t *accs, size_t *count, const GUID *containe
             return &accs[i];
         }
     }
-    if (*count >= OCTANS_MAX_APPLE_UNITS) return NULL;
+    if (*count >= BATTERYSENTINEL_MAX_APPLE_UNITS) return NULL;
     unit_acc_t *a = &accs[(*count)++];
     memset(a, 0, sizeof(*a));
     a->used = 1;
@@ -338,7 +338,7 @@ static void scan_enumerator(unit_acc_t *accs, size_t *count, const wchar_t *enum
         memset(&container, 0, sizeof(container));
         DEVPROPTYPE type = 0;
         int has_container = 0;
-        if (SetupDiGetDevicePropertyW(hdev, &info, &OCTANS_DEVPKEY_CONTAINER_ID, &type,
+        if (SetupDiGetDevicePropertyW(hdev, &info, &BATTERYSENTINEL_DEVPKEY_CONTAINER_ID, &type,
                                       (PBYTE)&container, sizeof(container), NULL, 0) &&
             type == DEVPROP_TYPE_GUID && container.Data1 != 0u) {
             has_container = 1;
@@ -346,7 +346,7 @@ static void scan_enumerator(unit_acc_t *accs, size_t *count, const wchar_t *enum
 
         char mac[16];
         mac[0] = '\0';
-        octans_bt_extract_mac(inst, mac);
+        batterysentinel_bt_extract_mac(inst, mac);
 
         uint16_t vid = 0, pid = 0;
         parse_vid_pid(inst, &vid, &pid);
@@ -354,7 +354,7 @@ static void scan_enumerator(unit_acc_t *accs, size_t *count, const wchar_t *enum
 
         wchar_t friendly[64];
         friendly[0] = L'\0';
-        if (SetupDiGetDevicePropertyW(hdev, &info, &OCTANS_DEVPKEY_FRIENDLY_NAME, &type,
+        if (SetupDiGetDevicePropertyW(hdev, &info, &BATTERYSENTINEL_DEVPKEY_FRIENDLY_NAME, &type,
                                       (PBYTE)friendly, sizeof(friendly) - sizeof(wchar_t),
                                       NULL, 0)) {
             friendly[63] = L'\0';
@@ -376,7 +376,7 @@ static void scan_enumerator(unit_acc_t *accs, size_t *count, const wchar_t *enum
 
         DEVPROPTYPE ctype = 0;
         uint8_t cval = 0;
-        if (SetupDiGetDevicePropertyW(hdev, &info, &OCTANS_DEVPKEY_AEP_CONNECTED, &ctype,
+        if (SetupDiGetDevicePropertyW(hdev, &info, &BATTERYSENTINEL_DEVPKEY_AEP_CONNECTED, &ctype,
                                       &cval, 1, NULL, 0) &&
             ctype == DEVPROP_TYPE_BOOLEAN) {
             acc->has_pnp_conn = 1;
@@ -386,10 +386,10 @@ static void scan_enumerator(unit_acc_t *accs, size_t *count, const wchar_t *enum
     SetupDiDestroyDeviceInfoList(hdev);
 }
 
-size_t octans_apple_enumerate_units(octans_apple_unit_t *out, size_t max_count) {
+size_t batterysentinel_apple_enumerate_units(batterysentinel_apple_unit_t *out, size_t max_count) {
     if (!out || max_count == 0u) return 0;
 
-    unit_acc_t accs[OCTANS_MAX_APPLE_UNITS];
+    unit_acc_t accs[BATTERYSENTINEL_MAX_APPLE_UNITS];
     size_t count = 0;
     memset(accs, 0, sizeof(accs));
 
@@ -412,7 +412,7 @@ size_t octans_apple_enumerate_units(octans_apple_unit_t *out, size_t max_count) 
         }
         accs[i].addr = addr;
         int pnp_conn = accs[i].has_pnp_conn ? (accs[i].connected ? 1 : 0) : -1;
-        accs[i].connected = octans_bt_query_addr_connected(addr, pnp_conn);
+        accs[i].connected = batterysentinel_bt_query_addr_connected(addr, pnp_conn);
     }
 
     size_t n = 0;
@@ -422,7 +422,7 @@ size_t octans_apple_enumerate_units(octans_apple_unit_t *out, size_t max_count) 
             if (!accs[i].used) continue;
             if ((accs[i].connected ? 1 : 0) != pass) continue;
 
-            octans_apple_unit_t *u = &out[n++];
+            batterysentinel_apple_unit_t *u = &out[n++];
             memset(u, 0, sizeof(*u));
             u->pid = accs[i].pid;
             u->addr = accs[i].addr;
@@ -435,7 +435,7 @@ size_t octans_apple_enumerate_units(octans_apple_unit_t *out, size_t max_count) 
     return n;
 }
 
-int octans_apple_unit_pid_is_ambiguous(const octans_apple_unit_t *units,
+int batterysentinel_apple_unit_pid_is_ambiguous(const batterysentinel_apple_unit_t *units,
                                        size_t count,
                                        uint16_t pid) {
     if (!units || pid == 0u) return 0;
@@ -457,27 +457,27 @@ static void format_mac(uint64_t addr, char out[16]) {
     snprintf(out, 16, "%012llx", (unsigned long long)(addr & 0xFFFFFFFFFFFFULL));
 }
 
-size_t octans_airpods_poll(octans_proto_reading_t *out, size_t max_count, uint64_t now_ms) {
+size_t batterysentinel_airpods_poll(batterysentinel_proto_reading_t *out, size_t max_count, uint64_t now_ms) {
     if (!out || max_count == 0u) return 0;
 
-    octans_apple_unit_t units[OCTANS_MAX_APPLE_UNITS];
-    const size_t unit_count = octans_apple_enumerate_units(units, OCTANS_MAX_APPLE_UNITS);
+    batterysentinel_apple_unit_t units[BATTERYSENTINEL_MAX_APPLE_UNITS];
+    const size_t unit_count = batterysentinel_apple_enumerate_units(units, BATTERYSENTINEL_MAX_APPLE_UNITS);
     size_t connected_units = 0u;
     for (size_t i = 0; i < unit_count; ++i) {
         if (units[i].connected) ++connected_units;
     }
-    if (octans_hid_paused()) return 0;
+    if (batterysentinel_hid_paused()) return 0;
     if (connected_units == 0u) {
         /* Nothing live-connected: keep the Bluetooth radio idle. */
-        if (octans_ble_active()) octans_ble_stop();
+        if (batterysentinel_ble_active()) batterysentinel_ble_stop();
         return 0;
     }
 
     static uint64_t retry_ms;
-    const int was_active = octans_ble_active();
+    const int was_active = batterysentinel_ble_active();
     if (!was_active) {
         if (retry_ms && now_ms < retry_ms) return 0;
-        if (octans_ble_start() != 0) {
+        if (batterysentinel_ble_start() != 0) {
             /* Radio off / LE stack unavailable: back off instead of hammering activation. */
             retry_ms = now_ms + 60000ULL;
             return 0;
@@ -485,24 +485,24 @@ size_t octans_airpods_poll(octans_proto_reading_t *out, size_t max_count, uint64
         retry_ms = 0;
         /* Hear the first proximity report: the buds advertise about once every 1-2 s. */
         for (int i = 0; i < 14; ++i) {
-            octans_ble_apple_adv_t probe[8];
-            if (octans_ble_snapshot(probe, 8) > 0u) break;
-            if (octans_hid_wait(NULL, 150) != WAIT_TIMEOUT) return 0;
+            batterysentinel_ble_apple_adv_t probe[8];
+            if (batterysentinel_ble_snapshot(probe, 8) > 0u) break;
+            if (batterysentinel_hid_wait(NULL, 150) != WAIT_TIMEOUT) return 0;
         }
     }
 
-    octans_ble_apple_adv_t adverts[OCTANS_BLE_MAX_ADVERTS];
-    const size_t adv_count = octans_ble_snapshot(adverts, OCTANS_BLE_MAX_ADVERTS);
+    batterysentinel_ble_apple_adv_t adverts[BATTERYSENTINEL_BLE_MAX_ADVERTS];
+    const size_t adv_count = batterysentinel_ble_snapshot(adverts, BATTERYSENTINEL_BLE_MAX_ADVERTS);
     if (adv_count == 0u) return 0;
 
     size_t produced = 0;
-    uint16_t used_pid[OCTANS_MAX_APPLE_UNITS];
+    uint16_t used_pid[BATTERYSENTINEL_MAX_APPLE_UNITS];
     size_t used_n = 0;
 
     for (size_t i = 0; i < unit_count && produced < max_count; ++i) {
-        const octans_apple_unit_t *u = &units[i];
+        const batterysentinel_apple_unit_t *u = &units[i];
         if (!u->connected) continue;
-        if (octans_apple_unit_pid_is_ambiguous(units, unit_count, u->pid)) continue;
+        if (batterysentinel_apple_unit_pid_is_ambiguous(units, unit_count, u->pid)) continue;
 
         int pid_taken = 0;
         for (size_t k = 0; k < used_n; ++k) {
@@ -513,17 +513,17 @@ size_t octans_airpods_poll(octans_proto_reading_t *out, size_t max_count, uint64
         }
         if (pid_taken) continue;
 
-        octans_ble_apple_adv_t adv;
+        batterysentinel_ble_apple_adv_t adv;
         memset(&adv, 0, sizeof(adv));
-        if (!octans_apple_pick_best(adverts, adv_count, u->pid, u->connected, now_ms, &adv)) {
+        if (!batterysentinel_apple_pick_best(adverts, adv_count, u->pid, u->connected, now_ms, &adv)) {
             continue;
         }
-        if (u->pid != 0u && used_n < OCTANS_MAX_APPLE_UNITS) used_pid[used_n++] = u->pid;
+        if (u->pid != 0u && used_n < BATTERYSENTINEL_MAX_APPLE_UNITS) used_pid[used_n++] = u->pid;
 
         /* Windows only exposes the transport-node names, so Apple's own product name for the
          * broadcast model id is the accurate label ("AirPods 4", not "AirPods Avrcp 传输").
          * The PnP name is used only when the model id is not in our table. */
-        const wchar_t *model_name = octans_apple_model_name(u->pid);
+        const wchar_t *model_name = batterysentinel_apple_model_name(u->pid);
         const wchar_t *name = model_name ? model_name : (u->name[0] ? u->name : L"AirPods");
 
         int percent = -1;
@@ -561,17 +561,17 @@ size_t octans_airpods_poll(octans_proto_reading_t *out, size_t max_count, uint64
         }
         if (percent < 0) continue;
 
-        octans_proto_reading_t *r = &out[produced++];
-        octans_reading_init(r);
+        batterysentinel_proto_reading_t *r = &out[produced++];
+        batterysentinel_reading_init(r);
         r->valid = 1;
         r->vid = 0x004Cu;
         r->pid = u->pid;
-        r->kind = adv.single ? OCTANS_DEV_HEADSET : OCTANS_DEV_EARBUDS;
-        r->conn = OCTANS_CONN_BLUETOOTH;
+        r->kind = adv.single ? BATTERYSENTINEL_DEV_HEADSET : BATTERYSENTINEL_DEV_EARBUDS;
+        r->conn = BATTERYSENTINEL_CONN_BLUETOOTH;
         r->battery_percent = (int8_t)percent;
         r->power_state = charging
-            ? (percent >= 100 ? OCTANS_PWR_FULL : OCTANS_PWR_CHARGING)
-            : OCTANS_PWR_DISCHARGING;
+            ? (percent >= 100 ? BATTERYSENTINEL_PWR_FULL : BATTERYSENTINEL_PWR_CHARGING)
+            : BATTERYSENTINEL_PWR_DISCHARGING;
         r->battery_left = adv.single ? -1 : adv.left;
         r->battery_right = adv.single ? -1 : adv.right;
         r->battery_case = adv.single ? -1 : adv.box;

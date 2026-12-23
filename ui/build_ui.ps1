@@ -15,16 +15,16 @@ $GenDir = Join-Path $OutDir "gen"
 New-Item -ItemType Directory -Force -Path $GenDir | Out-Null
 
 # Feedback direct-channel credentials (same rules as build.ps1).
-$fbToken = $env:OCTANS_FB_TOKEN
-$fbSecret = $env:OCTANS_FB_SECRET
+$fbToken = $env:BATTERYSENTINEL_FB_TOKEN
+$fbSecret = $env:BATTERYSENTINEL_FB_SECRET
 $fbEnvFile = Join-Path $RootDir ".secrets\feedback.env"
 if (Test-Path $fbEnvFile) {
     foreach ($line in (Get-Content $fbEnvFile -Encoding UTF8)) {
-        if ($line -match '^\s*(?:OCTANS_FB_)?TOKEN\s*=\s*(.+?)\s*$') { if (-not $fbToken) { $fbToken = $matches[1] } }
-        elseif ($line -match '^\s*(?:OCTANS_FB_)?SECRET\s*=\s*(.+?)\s*$') { if (-not $fbSecret) { $fbSecret = $matches[1] } }
+        if ($line -match '^\s*(?:BATTERYSENTINEL_FB_)?TOKEN\s*=\s*(.+?)\s*$') { if (-not $fbToken) { $fbToken = $matches[1] } }
+        elseif ($line -match '^\s*(?:BATTERYSENTINEL_FB_)?SECRET\s*=\s*(.+?)\s*$') { if (-not $fbSecret) { $fbSecret = $matches[1] } }
     }
 }
-$fbHeader = Join-Path $GenDir "octans_fb_blob.h"
+$fbHeader = Join-Path $GenDir "batterysentinel_fb_blob.h"
 if ($fbToken -and $fbSecret) {
     $rawBytes = [System.Text.Encoding]::UTF8.GetBytes("$fbToken|$fbSecret")
     $fbKey = Get-Random -Minimum 1 -Maximum 255
@@ -35,8 +35,8 @@ if ($fbToken -and $fbSecret) {
     $arr = ($obf | ForEach-Object { "0x{0:X2}" -f $_ }) -join ", "
     $keyStr = "0x{0:X2}" -f $fbKey
     $content = @"
-#ifndef OCTANS_FB_BLOB_GENERATED
-#define OCTANS_FB_BLOB_GENERATED 1
+#ifndef BATTERYSENTINEL_FB_BLOB_GENERATED
+#define BATTERYSENTINEL_FB_BLOB_GENERATED 1
 static const unsigned char kFbBlob[] = { $arr };
 static const unsigned int kFbBlobLen = $($rawBytes.Length);
 static const unsigned char kFbBlobKey = $keyStr;
@@ -46,8 +46,8 @@ static const unsigned char kFbBlobKey = $keyStr;
     Write-Host "[feedback] direct channel: ENABLED" -ForegroundColor Green
 } else {
     $content = @"
-#ifndef OCTANS_FB_BLOB_GENERATED
-#define OCTANS_FB_BLOB_GENERATED 1
+#ifndef BATTERYSENTINEL_FB_BLOB_GENERATED
+#define BATTERYSENTINEL_FB_BLOB_GENERATED 1
 static const unsigned char kFbBlob[] = { 0 };
 static const unsigned int kFbBlobLen = 0;
 static const unsigned char kFbBlobKey = 0;
@@ -99,9 +99,10 @@ if (-not $ClangExe) {
     throw "Could not find LLVM-MinGW (UCRT) clang++.exe. Please install MartinStorsjo.LLVM-MinGW.UCRT."
 }
 
-Write-Host "[Octans UI] Toolchain: $ClangExe" -ForegroundColor Cyan
+Write-Host "[BatterySentinel UI] Toolchain: $ClangExe" -ForegroundColor Cyan
 
 $CommonFlags = @(
+    "-DBATTERYSENTINEL_NO_UPDATER=1",
     "-std=c++17",
     "-fno-exceptions",
     "-fno-rtti",
@@ -131,14 +132,12 @@ $LibSources = @(
     "ui_brand.cpp",
     "ui_glyphs.cpp",
     "ui_tray.cpp",
+    "ui_toast.cpp",
     "ui_taskbar.cpp",
     "ui_rename_dlg.cpp",
     "ui_updater.cpp",
     "ui_about_dlg.cpp",
-    "ui_feedback_dlg.cpp",
     "ui_diagnostics.cpp",
-    "ui_agent_dlg.cpp",
-    "ui_feedback_send.cpp",
     "ui_settings_dlg.cpp",
     "ui_menu.cpp",
     "ui_panel.cpp",
@@ -156,11 +155,11 @@ foreach ($src in $LibSources) {
 }
 
 # Build static library for seamless backend linkage
-$LibOut = Join-Path $OutDir "liboctans_ui.a"
+$LibOut = Join-Path $OutDir "libbatterysentinel_ui.a"
 if (Test-Path $LibOut) { Remove-Item -Force $LibOut }
-Write-Host "  [AR] build/liboctans_ui.a"
+Write-Host "  [AR] build/libbatterysentinel_ui.a"
 & $ArExe rcs $LibOut @LibObjs
-if ($LASTEXITCODE -ne 0) { throw "Archive failed for liboctans_ui.a" }
+if ($LASTEXITCODE -ne 0) { throw "Archive failed for libbatterysentinel_ui.a" }
 
 # Compile standalone demo harness
 $DemoObj = Join-Path $ObjDir "demo_main.o"
@@ -169,7 +168,7 @@ Write-Host "  [CC] ui/demo_main.cpp"
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed for demo_main.cpp" }
 
 # Link standalone demo using pure Windows system libs (NO libstdc++ / NO network DLLs)
-$DemoExe = Join-Path $OutDir "octans_ui_demo.exe"
+$DemoExe = Join-Path $OutDir "batterysentinel_ui_demo.exe"
 $LinkFlags = @(
     "-mwindows",
     "-municode",
@@ -191,12 +190,13 @@ $SysLibs = @(
     "-ladvapi32",
     "-lwinmm",
     "-lhid",
-    "-luuid"
+    "-luuid",
+    "-lruntimeobject"
 )
 
-Write-Host "  [LD] build/octans_ui_demo.exe"
+Write-Host "  [LD] build/batterysentinel_ui_demo.exe"
 & $ClangExe @LinkFlags $DemoObj $LibOut @SysLibs -o $DemoExe
-if ($LASTEXITCODE -ne 0) { throw "Link failed for octans_ui_demo.exe" }
+if ($LASTEXITCODE -ne 0) { throw "Link failed for batterysentinel_ui_demo.exe" }
 
 # Stage lightweight private Anthropic Serif font beside executable for portable loading
 $SrcFont = Join-Path $UiDir "fonts\AnthropicSerifWebText.ttf"
@@ -209,7 +209,7 @@ if (Test-Path $SrcFont) {
 if (-not (Test-Path $ObjdumpExe)) {
     throw "llvm-objdump.exe not found at $ObjdumpExe; cannot verify DLL imports!"
 }
-Write-Host "[Octans UI] DLL Imports:" -ForegroundColor Cyan
+Write-Host "[BatterySentinel UI] DLL Imports:" -ForegroundColor Cyan
 $imports = & $ObjdumpExe -p $DemoExe | Select-String "DLL Name:"
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to inspect PE imports for $DemoExe!"
@@ -220,10 +220,10 @@ if ($imports -match "ws2_32|winhttp|wininet|d3d11|dxgi|dcomp|oleacc|libstdc\+\+|
 }
 
 Write-Host ""
-Write-Host "[Octans UI] Build succeeded!" -ForegroundColor Green
+Write-Host "[BatterySentinel UI] Build succeeded!" -ForegroundColor Green
 Get-Item $LibOut, $DemoExe | Format-Table Name, @{Label="KB"; Expression={[math]::Round($_.Length / 1024, 1)}} -AutoSize
 
 if (Test-Path $NmExe) {
-    Write-Host "[Octans UI] Exported C ABI Symbols:" -ForegroundColor Cyan
-    & $NmExe --defined-only $LibOut | Select-String "T octans_ui_"
+    Write-Host "[BatterySentinel UI] Exported C ABI Symbols:" -ForegroundColor Cyan
+    & $NmExe --defined-only $LibOut | Select-String "T batterysentinel_ui_"
 }

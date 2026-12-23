@@ -8,31 +8,31 @@
 #include "ui_feedback_dlg.h"
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT_PTR TIMER_MENU_ANIM            = 1;
 static constexpr UINT_PTR TIMER_MENU_UNFOCUSED_WATCH = 2;
 
 static constexpr int kKindChoiceCount = 7;
-static constexpr octans_device_kind_t kKindChoices[kKindChoiceCount] = {
-    OCTANS_DEV_MOUSE,
-    OCTANS_DEV_KEYBOARD,
-    OCTANS_DEV_HEADSET,
-    OCTANS_DEV_EARBUDS,
-    OCTANS_DEV_GAMEPAD,
-    OCTANS_DEV_STYLUS,
-    OCTANS_DEV_SPEAKER
+static constexpr batterysentinel_device_kind_t kKindChoices[kKindChoiceCount] = {
+    BATTERYSENTINEL_DEV_MOUSE,
+    BATTERYSENTINEL_DEV_KEYBOARD,
+    BATTERYSENTINEL_DEV_HEADSET,
+    BATTERYSENTINEL_DEV_EARBUDS,
+    BATTERYSENTINEL_DEV_GAMEPAD,
+    BATTERYSENTINEL_DEV_STYLUS,
+    BATTERYSENTINEL_DEV_SPEAKER
 };
 
-static const wchar_t *DescribeKindLabel(octans_device_kind_t k) {
+static const wchar_t *DescribeKindLabel(batterysentinel_device_kind_t k) {
     switch (k) {
-        case OCTANS_DEV_MOUSE:    return Tr(STR_KIND_MOUSE);
-        case OCTANS_DEV_KEYBOARD: return Tr(STR_KIND_KEYBOARD);
-        case OCTANS_DEV_HEADSET:  return Tr(STR_KIND_HEADSET);
-        case OCTANS_DEV_EARBUDS:  return Tr(STR_KIND_EARBUDS);
-        case OCTANS_DEV_GAMEPAD:  return Tr(STR_KIND_GAMEPAD);
-        case OCTANS_DEV_STYLUS:   return Tr(STR_KIND_STYLUS);
-        case OCTANS_DEV_SPEAKER:  return Tr(STR_KIND_SPEAKER);
+        case BATTERYSENTINEL_DEV_MOUSE:    return Tr(STR_KIND_MOUSE);
+        case BATTERYSENTINEL_DEV_KEYBOARD: return Tr(STR_KIND_KEYBOARD);
+        case BATTERYSENTINEL_DEV_HEADSET:  return Tr(STR_KIND_HEADSET);
+        case BATTERYSENTINEL_DEV_EARBUDS:  return Tr(STR_KIND_EARBUDS);
+        case BATTERYSENTINEL_DEV_GAMEPAD:  return Tr(STR_KIND_GAMEPAD);
+        case BATTERYSENTINEL_DEV_STYLUS:   return Tr(STR_KIND_STYLUS);
+        case BATTERYSENTINEL_DEV_SPEAKER:  return Tr(STR_KIND_SPEAKER);
         default:                  return Tr(STR_KIND_AUTO);
     }
 }
@@ -51,7 +51,7 @@ enum HitZone : int {
     HIT_KIND_4,
     HIT_KIND_5,
     HIT_KIND_6,
-    HIT_SEG_OCTANS,
+    HIT_SEG_BATTERYSENTINEL,
     HIT_SEG_NEBULA,
     HIT_SEG_PULSAR,
     HIT_SEG_QUASAR,
@@ -112,7 +112,7 @@ struct MenuState {
     bool anim_active = false;
     LARGE_INTEGER qpc_freq = {};
     LARGE_INTEGER qpc_last = {};
-    float seg_pos = 0.0f;         /* 0.0 = Octans, 1.0 = Nebula, 2.0 = Pulsar, 3.0 = Quasar */
+    float seg_pos = 0.0f;         /* 0.0 = BatterySentinel, 1.0 = Nebula, 2.0 = Pulsar, 3.0 = Quasar */
     float seg_target = 0.0f;
     ThemeSelector theme;
     bool theme_focus = false;
@@ -209,7 +209,7 @@ static void BeginInlineRename(MenuState &m) {
         static_cast<size_t>(m.device_index) >= st.device_count) {
         return;
     }
-    const octans_device_view_t &dev = st.devices[m.device_index];
+    const batterysentinel_device_view_t &dev = st.devices[m.device_index];
     const wchar_t *cur_name = dev.name[0] ? dev.name : L"";
     float scale = static_cast<float>(m.dpi) / 96.0f;
     auto sc = [scale](float dp) { return static_cast<int>(roundf(dp * scale)); };
@@ -478,7 +478,7 @@ static void LayoutMenu(MenuState &m) {
         m.has_app_footer        = true;
         m.has_demo              = (st.demo_hooks.on_action != nullptr);
     } else {
-        /* MENU_MODE_TRAY on unpinned Octans logo: flat app-level actions only */
+        /* MENU_MODE_TRAY on unpinned BatterySentinel logo: flat app-level actions only */
         m.has_scan_devices      = (st.demo_hooks.on_action == nullptr);
         m.has_dev_card          = false;
         m.has_rename            = false;
@@ -576,7 +576,7 @@ static void LayoutMenu(MenuState &m) {
             m.div_style_y = 0.0f;
         }
 
-        /* Display Style Section Header + 4-Way Cosmic Segmented Control (Octans | Nebula | Pulsar | Quasar) */
+        /* Display Style Section Header + 4-Way Cosmic Segmented Control (BatterySentinel | Nebula | Pulsar | Quasar) */
         m.style_label_y = y;
         y += 19.0f;
         float seg_h = 30.0f;
@@ -718,7 +718,7 @@ static bool EnsureMenuResources(MenuState &m) {
             return false;
         }
         auto mk = [&](ComPtr<IDWriteTextFormat> &out, DWRITE_FONT_WEIGHT wt, float sz, DWRITE_TEXT_ALIGNMENT al) {
-            CreateOctansTextFormat(m.dwrite.Get(), wt, sz, al, DWRITE_FONT_STRETCH_NORMAL, true, out);
+            CreateBatterySentinelTextFormat(m.dwrite.Get(), wt, sz, al, DWRITE_FONT_STRETCH_NORMAL, true, out);
         };
         mk(m.fmt_item,     DWRITE_FONT_WEIGHT_REGULAR,   12.5f, DWRITE_TEXT_ALIGNMENT_LEADING);
         mk(m.fmt_dev_name, DWRITE_FONT_WEIGHT_REGULAR,   12.5f, DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -886,7 +886,7 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
 
             /* 2. Inline editable Device Name + Rename / Confirm button */
             if (m.has_rename && m.device_index >= 0 && static_cast<size_t>(m.device_index) < st.device_count) {
-                const octans_device_view_t &dev = st.devices[m.device_index];
+                const batterysentinel_device_view_t &dev = st.devices[m.device_index];
                 float rt_e = ClampF(m.rename_t, 0.0f, 1.0f);
 
                 if (rt_e > 0.005f) {
@@ -974,7 +974,7 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
 
             /* 3a. Inline Device Icon Picker (7 crisp glyphs, no redundant reset label) */
             if (m.has_kind_picker && m.device_index >= 0 && static_cast<size_t>(m.device_index) < st.device_count) {
-                const octans_device_view_t &dev = st.devices[m.device_index];
+                const batterysentinel_device_view_t &dev = st.devices[m.device_index];
                 if (m.div_kind_y > 0.0f) {
                     draw_div(m.div_kind_y);
                 }
@@ -1030,7 +1030,7 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
                 rt->DrawText(style_hdr, static_cast<UINT32>(wcslen(style_hdr)), m.fmt_small.Get(),
                              MakeRect(lbl_l, m.style_label_y, lbl_r, m.style_label_y + 18.0f), b.Get());
 
-                static const wchar_t *kStyleNames[4] = { L"Octans", L"Nebula", L"Pulsar", L"Quasar" };
+                static const wchar_t *kStyleNames[4] = { L"\u7535\u91cf\u54e8\u5175", L"\u661f\u4e91", L"\u8109\u51b2", L"\u7c7b\u661f" };
                 DrawFourSegments(rt, b.Get(), m.fmt_seg.Get(), pal, dk, tb, m.seg_pos,
                                  m.rc_seg_wrap, m.rc_seg, kStyleNames);
 
@@ -1139,7 +1139,7 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
 
                 draw_div(m.div4_y, true);
 
-                /* 8. About Octans (version, author, manual update check) */
+                /* 8. About BatterySentinel (version, author, manual update check) */
                 draw_row_bg(m.rc_about, HIT_ABOUT);
                 {
                     float icx = m.rc_about.left + 16.0f;
@@ -1150,7 +1150,7 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
                     rt->DrawLine(MakePt(icx, icy - 0.3f), MakePt(icx, icy + 2.9f), b.Get(), 1.35f, m.round_stroke.Get());
                 }
                 b->SetColor(pal.text_primary);
-                const wchar_t *ab_lbl = Tr(STR_ABOUT_OCTANS);
+                const wchar_t *ab_lbl = Tr(STR_ABOUT_BATTERYSENTINEL);
                 rt->DrawText(ab_lbl, static_cast<UINT32>(wcslen(ab_lbl)), m.fmt_item.Get(),
                              MakeRect(m.rc_about.left + 32.0f, m.rc_about.top, m.rc_about.right - 56.0f, m.rc_about.bottom), b.Get());
                 if (st.auto_check_updates && st.update_available) {
@@ -1160,10 +1160,10 @@ static void RenderMenuToDC(MenuState &m, HDC target_dc) {
                                  MakeRect(m.rc_about.right - 56.0f, m.rc_about.top, m.rc_about.right - 10.0f, m.rc_about.bottom), b.Get());
                 }
 
-                /* 9. Quit Octans */
+                /* 9. Quit BatterySentinel */
                 draw_row_bg(m.rc_quit, HIT_QUIT, true);
                 b->SetColor(m.hover_zone == HIT_QUIT ? red_col : pal.text_primary);
-                const wchar_t *qt_lbl = Tr(STR_QUIT_OCTANS);
+                const wchar_t *qt_lbl = Tr(STR_QUIT_BATTERYSENTINEL);
                 rt->DrawText(qt_lbl, static_cast<UINT32>(wcslen(qt_lbl)), m.fmt_item.Get(),
                              MakeRect(m.rc_quit.left + 12.0f, m.rc_quit.top, m.rc_quit.right - 8.0f, m.rc_quit.bottom), b.Get());
             }
@@ -1286,7 +1286,7 @@ static int HitTestMenu(const MenuState &m, float dx, float dy) {
         }
     }
     if (m.has_style_size) {
-        if (PtInR(m.rc_seg[0], dx, dy)) return HIT_SEG_OCTANS;
+        if (PtInR(m.rc_seg[0], dx, dy)) return HIT_SEG_BATTERYSENTINEL;
         if (PtInR(m.rc_seg[1], dx, dy)) return HIT_SEG_NEBULA;
         if (PtInR(m.rc_seg[2], dx, dy)) return HIT_SEG_PULSAR;
         if (PtInR(m.rc_seg[3], dx, dy)) return HIT_SEG_QUASAR;
@@ -1586,11 +1586,11 @@ static LRESULT CALLBACK AppleMenuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                         m->pending_post_action = 4;
                         DismissMenu(*m, false);
                         break;
-                    case HIT_SEG_OCTANS:
+                    case HIT_SEG_BATTERYSENTINEL:
                     case HIT_SEG_NEBULA:
                     case HIT_SEG_PULSAR:
                     case HIT_SEG_QUASAR: {
-                        int si = (hz == HIT_SEG_OCTANS) ? 0
+                        int si = (hz == HIT_SEG_BATTERYSENTINEL) ? 0
                             : ((hz == HIT_SEG_NEBULA) ? 1
                             : ((hz == HIT_SEG_PULSAR) ? 2 : 3));
                         if (m->style_size_per_device) {
@@ -1763,7 +1763,7 @@ static LRESULT CALLBACK AppleMenuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 void ShowApplePopoverMenu(HWND owner, int screen_x, int screen_y, int device_index, MenuMode mode) {
     const bool from_taskbar = mode == MENU_MODE_TASKBAR;
     if (from_taskbar) mode = MENU_MODE_TRAY;
-    static const wchar_t *kMenuClass = L"OctansAppleMenuWnd";
+    static const wchar_t *kMenuClass = L"BatterySentinelAppleMenuWnd";
     static bool registered = false;
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -1836,7 +1836,7 @@ void ShowApplePopoverMenu(HWND owner, int screen_x, int screen_y, int device_ind
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kMenuClass,
-        L"OctansMenu",
+        L"BatterySentinelMenu",
         WS_POPUP | WS_CLIPCHILDREN,
         x, y, px_w, px_h,
         owner,
@@ -1920,4 +1920,4 @@ void ShowApplePopoverMenu(HWND owner, int screen_x, int screen_y, int device_ind
     }
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

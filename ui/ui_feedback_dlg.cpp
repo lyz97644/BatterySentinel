@@ -5,8 +5,8 @@
 #include "ui_theme.h"
 #include "ui_fonts.h"
 #include "ui_glyphs.h"
-#include "octans_version.h"
-#include "octans_fb_fmt.h"
+#include "batterysentinel_version.h"
+#include "batterysentinel_fb_fmt.h"
 
 #include <shellapi.h>
 #include <mmsystem.h>
@@ -15,7 +15,7 @@
 #include <string.h>
 #include <wchar.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT_PTR TIMER_FB_ANIM = 1;
 
@@ -107,7 +107,7 @@ struct FeedbackState {
     int gh_toast_kind = 0;  /* 0 none, 1 diag (adapt/bug), 2 idea only */
 
     int diag_state = FB_DIAG_IDLE;
-    octans_diag_request_t diag_request = {};
+    batterysentinel_diag_request_t diag_request = {};
     float diag_vis_t = 0.0f;  /* smoothed 0 idle, 1 running, 2 success */
     uint64_t diag_fail_ms = 0;
     char *report = nullptr;
@@ -256,7 +256,7 @@ static void ClearReport(FeedbackState &s) {
 }
 
 static bool StoreReport(FeedbackState &s, const char *report, size_t len) {
-    if (!report || !len || len >= OCTANS_AGENT_REPORT_CAP || memchr(report, 0, len)) return false;
+    if (!report || !len || len >= BATTERYSENTINEL_AGENT_REPORT_CAP || memchr(report, 0, len)) return false;
     auto copy = static_cast<char *>(HeapAlloc(GetProcessHeap(), 0, len + 1));
     if (!copy) return false;
     memcpy(copy, report, len);
@@ -344,7 +344,7 @@ static bool EnsureResources(FeedbackState &s) {
         }
         auto mk = [&](ComPtr<IDWriteTextFormat> &out, DWRITE_FONT_WEIGHT w, float size,
                       DWRITE_TEXT_ALIGNMENT al) {
-            CreateOctansTextFormat(s.dwrite.Get(), w, size, al,
+            CreateBatterySentinelTextFormat(s.dwrite.Get(), w, size, al,
                                    DWRITE_FONT_STRETCH_NORMAL, true, out);
         };
         mk(s.fmt_title, DWRITE_FONT_WEIGHT_SEMI_BOLD, 14.5f, DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -353,7 +353,7 @@ static bool EnsureResources(FeedbackState &s) {
         mk(s.fmt_lbl,   DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_LEADING);
         mk(s.fmt_body,  DWRITE_FONT_WEIGHT_REGULAR,   12.6f, DWRITE_TEXT_ALIGNMENT_LEADING);
         mk(s.fmt_hint,  DWRITE_FONT_WEIGHT_REGULAR,   10.2f, DWRITE_TEXT_ALIGNMENT_LEADING);
-        if (CreateOctansTextFormat(s.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.6f,
+        if (CreateBatterySentinelTextFormat(s.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.6f,
                                    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_FONT_STRETCH_NORMAL,
                                    false, s.fmt_gh_body)) {
             s.fmt_gh_body->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
@@ -473,7 +473,7 @@ static void RefreshValidation(FeedbackState &s) {
     }
     /* A completed report belongs to the device and transport that requested it.
      * This also catches a draft edited while the worker was running. */
-    const octans_diag_request_t &req = s.diag_request;
+    const batterysentinel_diag_request_t &req = s.diag_request;
     if (s.report && req.struct_size &&
         (req.kind != f.kind || req.conn_hint != f.conn ||
          wcscmp(req.brand_hint, f.brand) || wcscmp(req.model_hint, f.model))) {
@@ -1992,7 +1992,7 @@ static void StartDiagnostic(FeedbackState &s) {
         ShakeFirstIncomplete(s);
         return;
     }
-    octans_diag_request_t req = {};
+    batterysentinel_diag_request_t req = {};
     req.struct_size = sizeof(req);
     GetEditText(s.brand, req.brand_hint, 48);
     GetEditText(s.model, req.model_hint, 64);
@@ -2929,8 +2929,8 @@ void FeedbackSeedDraftForDemo(int kind, int diag_done, int sheet_open) {
     s.warn_t = 0.0f;
     if (diag_done && kind != 2 && s.report_len == 0) {
         static const char kFakeReport[] =
-            "Octans diagnostic report (demo)\n"
-            "[env] Octans v2.1.6 / Windows 11 24H2 x64\n"
+            "BatterySentinel diagnostic report (demo)\n"
+            "[env] BatterySentinel v2.1.6 / Windows 11 24H2 x64\n"
             "[device] Logitech G PRO Wireless\n\n"
             "---- full diagnostic output ----\n"
             "hid: vid=046d pid=c53f usage=ff00 report=ok\n"
@@ -3004,7 +3004,7 @@ void ShowFeedbackWindow(HMONITOR hint_monitor) {
     g_fb.start_device = g_fb.device_t;
     LayoutFeedback(g_fb);
 
-    static const wchar_t *kClass = L"OctansFeedbackWnd";
+    static const wchar_t *kClass = L"BatterySentinelFeedbackWnd";
     static bool registered = false;
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -3033,7 +3033,7 @@ void ShowFeedbackWindow(HMONITOR hint_monitor) {
     QueryPerformanceCounter(&g_fb.qpc_last);
 
     wchar_t caption[96] = {};
-    _snwprintf(caption, 95, L"Octans · %ls", Tr(STR_FB_TITLE));
+    _snwprintf(caption, 95, L"BatterySentinel · %ls", Tr(STR_FB_TITLE));
     HWND hwnd = CreateWindowExW(
         WS_EX_APPWINDOW,
         kClass,
@@ -3092,4 +3092,4 @@ void FeedbackOnDiagnosticsReady(int status, const char *utf8_report, size_t len)
     Repaint(s);
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

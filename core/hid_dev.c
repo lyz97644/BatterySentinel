@@ -11,21 +11,21 @@
 
 #include <string.h>
 
-#ifdef OCTANS_DIAG_OBSERVER
+#ifdef BATTERYSENTINEL_DIAG_OBSERVER
 #include "hid_enum.h"
 
-static _Thread_local const octans_hid_info_t *observed;
+static _Thread_local const batterysentinel_hid_info_t *observed;
 static _Thread_local size_t observed_count;
-static _Thread_local octans_hid_read_observer_fn observe_read;
+static _Thread_local batterysentinel_hid_read_observer_fn observe_read;
 
-void octans_hid_observe_reads(const octans_hid_info_t *ifaces, size_t count,
-                              octans_hid_read_observer_fn emit) {
+void batterysentinel_hid_observe_reads(const batterysentinel_hid_info_t *ifaces, size_t count,
+                              batterysentinel_hid_read_observer_fn emit) {
     observed = ifaces;
     observed_count = count;
     observe_read = emit;
 }
 
-void octans_hid_observe_bind(octans_hid_dev_t *dev, const wchar_t *path) {
+void batterysentinel_hid_observe_bind(batterysentinel_hid_dev_t *dev, const wchar_t *path) {
     dev->observed_iface = 0;
     for (size_t i = 0; i < observed_count; ++i) {
         if (_wcsicmp(observed[i].path, path) == 0) {
@@ -35,7 +35,7 @@ void octans_hid_observe_bind(octans_hid_dev_t *dev, const wchar_t *path) {
     }
 }
 
-static int read_result(const octans_hid_dev_t *dev, const char *method, int rid,
+static int read_result(const batterysentinel_hid_dev_t *dev, const char *method, int rid,
                        const uint8_t *buf, int n) {
     if (observe_read && dev && dev->observed_iface && dev->observed_iface <= observed_count) {
         DWORD error = GetLastError();
@@ -51,13 +51,13 @@ static int read_result(const octans_hid_dev_t *dev, const char *method, int rid,
 /* Installed before worker creation, removed only after it joins. */
 static HANDLE stop_event;
 
-void octans_hid_set_stop_event(void *event) { stop_event = event; }
+void batterysentinel_hid_set_stop_event(void *event) { stop_event = event; }
 
-int octans_hid_paused(void) {
+int batterysentinel_hid_paused(void) {
     return stop_event && WaitForSingleObject(stop_event, 0) == WAIT_OBJECT_0;
 }
 
-uint32_t octans_hid_wait(void *completion, uint32_t timeout) {
+uint32_t batterysentinel_hid_wait(void *completion, uint32_t timeout) {
     if (!completion) {
         if (stop_event) return WaitForSingleObject(stop_event, timeout);
         Sleep(timeout);
@@ -68,17 +68,17 @@ uint32_t octans_hid_wait(void *completion, uint32_t timeout) {
     return WaitForMultipleObjects(2, events, FALSE, timeout);
 }
 
-int octans_hid_open(const wchar_t *path, int want_write, int want_read, octans_hid_dev_t *out) {
+int batterysentinel_hid_open(const wchar_t *path, int want_write, int want_read, batterysentinel_hid_dev_t *out) {
     if (!path || !out) return -1;
     memset(out, 0, sizeof(*out));
     out->h_write = INVALID_HANDLE_VALUE;
     out->h_out = INVALID_HANDLE_VALUE;
     out->h_read = INVALID_HANDLE_VALUE;
-#ifdef OCTANS_DIAG_OBSERVER
-    if (observe_read) octans_hid_observe_bind(out, path);
+#ifdef BATTERYSENTINEL_DIAG_OBSERVER
+    if (observe_read) batterysentinel_hid_observe_bind(out, path);
 #endif
 
-    if (octans_hid_paused()) return -1;
+    if (batterysentinel_hid_paused()) return -1;
     DWORD access = want_write ? (GENERIC_READ | GENERIC_WRITE) : 0;
     HANDLE hw = CreateFileW(path,
                             access,
@@ -89,7 +89,7 @@ int octans_hid_open(const wchar_t *path, int want_write, int want_read, octans_h
                             NULL);
     if (hw != INVALID_HANDLE_VALUE) {
         out->can_write = want_write ? 1 : 0;
-    } else if (want_write && !octans_hid_paused()) {
+    } else if (want_write && !batterysentinel_hid_paused()) {
         /* Fallback to zero-access handle for Feature/caps reads on restricted nodes. */
         hw = CreateFileW(path,
                          0,
@@ -119,7 +119,7 @@ int octans_hid_open(const wchar_t *path, int want_write, int want_read, octans_h
         out->preparsed = preparsed;
     }
 
-    if (out->can_write && out->output_len > 0 && !octans_hid_paused()) {
+    if (out->can_write && out->output_len > 0 && !batterysentinel_hid_paused()) {
         HANDLE ho = CreateFileW(path,
                                 GENERIC_WRITE,
                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -138,7 +138,7 @@ int octans_hid_open(const wchar_t *path, int want_write, int want_read, octans_h
         }
     }
 
-    if (want_read && out->input_len > 0 && !octans_hid_paused()) {
+    if (want_read && out->input_len > 0 && !batterysentinel_hid_paused()) {
         HANDLE hr = CreateFileW(path,
                                 GENERIC_READ,
                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -161,7 +161,7 @@ int octans_hid_open(const wchar_t *path, int want_write, int want_read, octans_h
     return 0;
 }
 
-void octans_hid_close(octans_hid_dev_t *dev) {
+void batterysentinel_hid_close(batterysentinel_hid_dev_t *dev) {
     if (!dev) return;
 
     if (dev->h_read != NULL && dev->h_read != INVALID_HANDLE_VALUE) {
@@ -194,20 +194,20 @@ void octans_hid_close(octans_hid_dev_t *dev) {
     dev->can_read = 0;
 }
 
-int octans_hid_get_feature(octans_hid_dev_t *dev, uint8_t report_id, uint8_t *buf, size_t len) {
+int batterysentinel_hid_get_feature(batterysentinel_hid_dev_t *dev, uint8_t report_id, uint8_t *buf, size_t len) {
     if (!dev || dev->h_write == INVALID_HANDLE_VALUE || !buf || len == 0) return -1;
     memset(buf, 0, len);
     buf[0] = report_id;
-    if (octans_hid_paused() || !HidD_GetFeature(dev->h_write, buf, (ULONG)len)) {
+    if (batterysentinel_hid_paused() || !HidD_GetFeature(dev->h_write, buf, (ULONG)len)) {
         dev->last_error = (int)GetLastError();
         return read_result(dev, "GetFeature", report_id, buf, -1);
     }
     return read_result(dev, "GetFeature", report_id, buf, (int)len);
 }
 
-int octans_hid_query_feature(octans_hid_dev_t *dev, uint8_t *query, size_t len, uint32_t timeout_ms) {
+int batterysentinel_hid_query_feature(batterysentinel_hid_dev_t *dev, uint8_t *query, size_t len, uint32_t timeout_ms) {
     if (!dev || !query || !len || len > dev->feature_len || !timeout_ms || !dev->can_write ||
-        dev->h_out == INVALID_HANDLE_VALUE || !dev->h_out_event || octans_hid_paused()) return -1;
+        dev->h_out == INVALID_HANDLE_VALUE || !dev->h_out_event || batterysentinel_hid_paused()) return -1;
     /* h_out is the overlapped control path. Never overlap with a pending stream read. */
     OVERLAPPED ov = {0};
     ov.hEvent = dev->h_out_event;
@@ -218,7 +218,7 @@ int octans_hid_query_feature(octans_hid_dev_t *dev, uint8_t *query, size_t len, 
     BOOL ok = DeviceIoControl(dev->h_out, IOCTL_HID_GET_FEATURE, query, (DWORD)len,
                               query, (DWORD)len, &bytes, &ov);
     if (!ok && GetLastError() == ERROR_IO_PENDING) {
-        if (octans_hid_wait(ov.hEvent, timeout_ms) != WAIT_OBJECT_0) {
+        if (batterysentinel_hid_wait(ov.hEvent, timeout_ms) != WAIT_OBJECT_0) {
             CancelIoEx(dev->h_out, &ov);
             GetOverlappedResult(dev->h_out, &ov, &bytes, TRUE);
             dev->last_error = ERROR_TIMEOUT;
@@ -230,18 +230,18 @@ int octans_hid_query_feature(octans_hid_dev_t *dev, uint8_t *query, size_t len, 
     return read_result(dev, "GetFeature", rid, query, ok && bytes <= len ? (int)bytes : -1);
 }
 
-int octans_hid_get_input_report(octans_hid_dev_t *dev, uint8_t report_id, uint8_t *buf, size_t len) {
+int batterysentinel_hid_get_input_report(batterysentinel_hid_dev_t *dev, uint8_t report_id, uint8_t *buf, size_t len) {
     if (!dev || dev->h_write == INVALID_HANDLE_VALUE || !buf || len == 0) return -1;
     memset(buf, 0, len);
     buf[0] = report_id;
-    if (octans_hid_paused() || !HidD_GetInputReport(dev->h_write, buf, (ULONG)len)) {
+    if (batterysentinel_hid_paused() || !HidD_GetInputReport(dev->h_write, buf, (ULONG)len)) {
         dev->last_error = (int)GetLastError();
         return read_result(dev, "GetInputReport", report_id, buf, -1);
     }
     return read_result(dev, "GetInputReport", report_id, buf, (int)len);
 }
 
-int octans_hid_set_feature(octans_hid_dev_t *dev, const uint8_t *buf, size_t len) {
+int batterysentinel_hid_set_feature(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len) {
     /* Windows permits HidD_SetFeature IOCTL on dwDesiredAccess=0 handles (needed for Razer mice). */
     if (!dev || dev->h_write == INVALID_HANDLE_VALUE || !buf || len == 0) {
         return -1;
@@ -249,18 +249,18 @@ int octans_hid_set_feature(octans_hid_dev_t *dev, const uint8_t *buf, size_t len
     uint8_t tmp[1024];
     if (len > sizeof(tmp)) return -1;
     memcpy(tmp, buf, len);
-    if (octans_hid_paused() || !HidD_SetFeature(dev->h_write, tmp, (ULONG)len)) {
+    if (batterysentinel_hid_paused() || !HidD_SetFeature(dev->h_write, tmp, (ULONG)len)) {
         dev->last_error = (int)GetLastError();
         return -1;
     }
     return 0;
 }
 
-static int hid_write_overlapped(octans_hid_dev_t *dev, const uint8_t *buf, size_t len, uint32_t timeout_ms) {
+static int hid_write_overlapped(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len, uint32_t timeout_ms) {
     if (!dev || dev->h_out == INVALID_HANDLE_VALUE || !dev->h_out_event || !buf || len == 0) {
         return -1;
     }
-    if (octans_hid_paused()) return -1;
+    if (batterysentinel_hid_paused()) return -1;
     ResetEvent(dev->h_out_event);
     OVERLAPPED ov;
     memset(&ov, 0, sizeof(ov));
@@ -275,7 +275,7 @@ static int hid_write_overlapped(octans_hid_dev_t *dev, const uint8_t *buf, size_
         dev->last_error = (int)err;
         return -1;
     }
-    DWORD rc = octans_hid_wait(dev->h_out_event, timeout_ms > 0 ? timeout_ms : 250u);
+    DWORD rc = batterysentinel_hid_wait(dev->h_out_event, timeout_ms > 0 ? timeout_ms : 250u);
     if (rc == WAIT_OBJECT_0) {
         if (GetOverlappedResult(dev->h_out, &ov, &written, FALSE)) {
             return 0;
@@ -291,7 +291,7 @@ static int hid_write_overlapped(octans_hid_dev_t *dev, const uint8_t *buf, size_
     return -1;
 }
 
-static int hid_write_output_impl(octans_hid_dev_t *dev, const uint8_t *buf, size_t len, int intr_first) {
+static int hid_write_output_impl(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len, int intr_first) {
     if (!dev || !dev->can_write || dev->h_write == INVALID_HANDLE_VALUE || !buf || len == 0) {
         return -1;
     }
@@ -301,34 +301,34 @@ static int hid_write_output_impl(octans_hid_dev_t *dev, const uint8_t *buf, size
 
     if (intr_first) {
         if (hid_write_overlapped(dev, tmp, len, 250u) == 0) return 0;
-        if (!octans_hid_paused() && HidD_SetOutputReport(dev->h_write, tmp, (ULONG)len)) return 0;
+        if (!batterysentinel_hid_paused() && HidD_SetOutputReport(dev->h_write, tmp, (ULONG)len)) return 0;
     } else {
-        if (!octans_hid_paused() && HidD_SetOutputReport(dev->h_write, tmp, (ULONG)len)) return 0;
+        if (!batterysentinel_hid_paused() && HidD_SetOutputReport(dev->h_write, tmp, (ULONG)len)) return 0;
         if (hid_write_overlapped(dev, tmp, len, 250u) == 0) return 0;
     }
     dev->last_error = (int)GetLastError();
     return -1;
 }
 
-int octans_hid_write_output(octans_hid_dev_t *dev, const uint8_t *buf, size_t len) {
+int batterysentinel_hid_write_output(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len) {
     return hid_write_output_impl(dev, buf, len, 0);
 }
 
-int octans_hid_write_output_intr(octans_hid_dev_t *dev, const uint8_t *buf, size_t len) {
+int batterysentinel_hid_write_output_intr(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len) {
     return hid_write_output_impl(dev, buf, len, 1);
 }
 
-int octans_hid_write_output_intr_timed(octans_hid_dev_t *dev, const uint8_t *buf, size_t len,
+int batterysentinel_hid_write_output_intr_timed(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len,
                                      uint32_t timeout_ms) {
     if (!dev || !buf || len == 0 || !dev->can_write) return -1;
     return hid_write_overlapped(dev, buf, len, timeout_ms);
 }
 
-int octans_hid_write_output_intr_only(octans_hid_dev_t *dev, const uint8_t *buf, size_t len) {
-    return octans_hid_write_output_intr_timed(dev, buf, len, 250u);
+int batterysentinel_hid_write_output_intr_only(batterysentinel_hid_dev_t *dev, const uint8_t *buf, size_t len) {
+    return batterysentinel_hid_write_output_intr_timed(dev, buf, len, 250u);
 }
 
-static int hid_read_input_impl(octans_hid_dev_t *dev, uint8_t *buf, size_t cap, uint32_t timeout_ms) {
+static int hid_read_input_impl(batterysentinel_hid_dev_t *dev, uint8_t *buf, size_t cap, uint32_t timeout_ms) {
     if (!dev || !dev->can_read || dev->h_read == INVALID_HANDLE_VALUE || !dev->h_event || !buf || cap == 0) {
         return -1;
     }
@@ -336,7 +336,7 @@ static int hid_read_input_impl(octans_hid_dev_t *dev, uint8_t *buf, size_t cap, 
     size_t read_len = dev->input_len > 0 ? dev->input_len : cap;
     if (read_len > cap) read_len = cap;
 
-    if (octans_hid_paused()) return -1;
+    if (batterysentinel_hid_paused()) return -1;
     ResetEvent(dev->h_event);
     OVERLAPPED ov;
     memset(&ov, 0, sizeof(ov));
@@ -353,7 +353,7 @@ static int hid_read_input_impl(octans_hid_dev_t *dev, uint8_t *buf, size_t cap, 
         return -1;
     }
 
-    DWORD wait_rc = octans_hid_wait(dev->h_event, timeout_ms > 0 ? timeout_ms : 1);
+    DWORD wait_rc = batterysentinel_hid_wait(dev->h_event, timeout_ms > 0 ? timeout_ms : 1);
     if (wait_rc == WAIT_OBJECT_0) {
         if (GetOverlappedResult(dev->h_read, &ov, &bytes_read, FALSE)) {
             return (int)bytes_read;
@@ -370,18 +370,18 @@ static int hid_read_input_impl(octans_hid_dev_t *dev, uint8_t *buf, size_t cap, 
     return 0;
 }
 
-int octans_hid_read_input(octans_hid_dev_t *dev, uint8_t *buf, size_t cap, uint32_t timeout_ms) {
+int batterysentinel_hid_read_input(batterysentinel_hid_dev_t *dev, uint8_t *buf, size_t cap, uint32_t timeout_ms) {
     int n = hid_read_input_impl(dev, buf, cap, timeout_ms);
     return read_result(dev, "ReadFile", -1, buf, n);
 }
 
-void octans_hid_drain(octans_hid_dev_t *dev, int max_packets) {
+void batterysentinel_hid_drain(batterysentinel_hid_dev_t *dev, int max_packets) {
     if (!dev || !dev->can_read || dev->input_len == 0) return;
     if (max_packets <= 0 || max_packets > 64) max_packets = 64;
 
     uint8_t discard[1024];
     for (int i = 0; i < max_packets; ++i) {
-        int n = octans_hid_read_input(dev, discard, sizeof(discard), 8);
+        int n = batterysentinel_hid_read_input(dev, discard, sizeof(discard), 8);
         if (n <= 0) break;
     }
 }

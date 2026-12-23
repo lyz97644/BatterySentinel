@@ -9,7 +9,7 @@
 #include <mmsystem.h>
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT_PTR TIMER_ANIM      = 1;
 static constexpr UINT_PTR TIMER_HOVER     = 2;
@@ -287,7 +287,7 @@ static bool EnsureDirectWriteResources() {
         DWRITE_TEXT_ALIGNMENT align,
         bool ellipsis
     ) {
-        CreateOctansTextFormat(
+        CreateBatterySentinelTextFormat(
             g_panel.dwrite_factory.Get(),
             weight,
             size,
@@ -670,28 +670,28 @@ static void ApplyWindowBoundsAtomic() {
     ValidateRect(g_panel.hwnd, nullptr);
 }
 
-static const wchar_t *FormatConnShort(octans_conn_kind_t c) {
+static const wchar_t *FormatConnShort(batterysentinel_conn_kind_t c) {
     switch (c) {
-        case OCTANS_CONN_DONGLE_24G: return L"2.4G";
-        case OCTANS_CONN_BLUETOOTH:  return Tr(STR_CONN_BT);
-        case OCTANS_CONN_WIRED:      return Tr(STR_CONN_WIRED);
-        case OCTANS_CONN_NEARLINK:   return Tr(STR_CONN_NEARLINK);
+        case BATTERYSENTINEL_CONN_DONGLE_24G: return L"2.4G";
+        case BATTERYSENTINEL_CONN_BLUETOOTH:  return Tr(STR_CONN_BT);
+        case BATTERYSENTINEL_CONN_WIRED:      return Tr(STR_CONN_WIRED);
+        case BATTERYSENTINEL_CONN_NEARLINK:   return Tr(STR_CONN_NEARLINK);
         default:                     return L"";
     }
 }
 
-static void FormatSubLabel(const octans_device_view_t &d, wchar_t *buf, size_t cap, int *semantic_kind) {
+static void FormatSubLabel(const batterysentinel_device_view_t &d, wchar_t *buf, size_t cap, int *semantic_kind) {
     /* semantic_kind: 0=neutral, 1=low(red), 2=charging/full(green), 3=muted */
     *semantic_kind = 0;
     const wchar_t *conn = FormatConnShort(d.conn);
 
-    if (d.power_state == OCTANS_PWR_OFFLINE) {
+    if (d.power_state == BATTERYSENTINEL_PWR_OFFLINE) {
         *semantic_kind = 3;
         wcsncpy(buf, Tr(STR_PWR_OFFLINE), cap - 1);
         buf[cap - 1] = L'\0';
         return;
     }
-    if (d.power_state == OCTANS_PWR_SLEEPING) {
+    if (d.power_state == BATTERYSENTINEL_PWR_SLEEPING) {
         *semantic_kind = 3;
         if (conn[0]) _snwprintf(buf, cap - 1, L"%ls \u00b7 %ls", conn, Tr(STR_PWR_SLEEPING));
         else wcsncpy(buf, Tr(STR_PWR_SLEEPING), cap - 1);
@@ -702,7 +702,7 @@ static void FormatSubLabel(const octans_device_view_t &d, wchar_t *buf, size_t c
      * type like every other card, and the component levels are appended only when the buds
      * actually broadcast them (the case stays silent while the lid is closed). */
     if (d.battery_parts && d.battery_percent >= 0) {
-        if (d.power_state == OCTANS_PWR_CHARGING || d.power_state == OCTANS_PWR_FULL) {
+        if (d.power_state == BATTERYSENTINEL_PWR_CHARGING || d.power_state == BATTERYSENTINEL_PWR_FULL) {
             *semantic_kind = 2;
         } else if (d.is_low_battery || d.battery_percent <= 10) {
             *semantic_kind = 1;
@@ -734,14 +734,14 @@ static void FormatSubLabel(const octans_device_view_t &d, wchar_t *buf, size_t c
         buf[cap - 1] = L'\0';
         return;
     }
-    if (d.power_state == OCTANS_PWR_CHARGING) {
+    if (d.power_state == BATTERYSENTINEL_PWR_CHARGING) {
         *semantic_kind = 2;
         if (conn[0]) _snwprintf(buf, cap - 1, L"%ls \u00b7 %ls", conn, Tr(STR_PWR_CHARGING));
         else wcsncpy(buf, Tr(STR_PWR_CHARGING), cap - 1);
         buf[cap - 1] = L'\0';
         return;
     }
-    if (d.power_state == OCTANS_PWR_FULL) {
+    if (d.power_state == BATTERYSENTINEL_PWR_FULL) {
         *semantic_kind = 2;
         if (conn[0]) _snwprintf(buf, cap - 1, L"%ls \u00b7 %ls", conn, Tr(STR_PWR_FULL));
         else wcsncpy(buf, Tr(STR_PWR_FULL), cap - 1);
@@ -771,7 +771,7 @@ static void FormatSubLabel(const octans_device_view_t &d, wchar_t *buf, size_t c
     }
 }
 
-static void FormatTooltipDetail(const octans_device_view_t &d, wchar_t *buf, size_t cap) {
+static void FormatTooltipDetail(const batterysentinel_device_view_t &d, wchar_t *buf, size_t cap) {
     buf[0] = L'\0';
     size_t pos = 0;
     auto append = [&](const wchar_t *s) {
@@ -989,12 +989,12 @@ static void RenderPanel(HDC paint_dc = nullptr) {
     set_bg_col(pal.panel_outer_border);
     ctx->DrawRoundedRectangle(MakeRoundedRect(outer_rc, kPanelRadius - 0.5f, kPanelRadius - 0.5f), brush.Get(), 1.0f);
 
-    /* 2. Minimal Header: Octans Vector Wordmark + "· N 台设备" + Refresh / More icon buttons */
+    /* 2. Minimal Header: BatterySentinel Vector Wordmark + "· N 台设备" + Refresh / More icon buttons */
     float header_top = kPanelPadTop;
     float header_bot = header_top + kHeaderH;
 
-    D2D1_RECT_F wm_rc = MakeRect(kPanelPadX, header_top + 2.5f, kPanelPadX + 76.0f, header_top + 23.5f);
-    DrawOctansWordmark(
+    D2D1_RECT_F wm_rc = MakeRect(kPanelPadX, header_top + 3.0f, kPanelPadX + 64.0f, header_top + 27.0f);
+    DrawBatterySentinelWordmark(
         g_panel.d2d_factory.Get(),
         ctx,
         wm_rc,
@@ -1014,7 +1014,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
         wcsncpy(count_buf, Tr(STR_PANEL_NO_DEV), 47);
     }
     count_buf[47] = L'\0';
-    float sub_left = kPanelPadX + 79.0f;
+    float sub_left = kPanelPadX + 67.0f;
     float sub_right = (g_panel.update_pill_rc.right > g_panel.update_pill_rc.left)
         ? (g_panel.update_pill_rc.left - 6.0f)
         : (g_panel.refresh_btn_rc.left - 6.0f);
@@ -1133,7 +1133,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
         const float label_a = to_empty ? ScanRamp((back - .22f) / .56f) : idle;
         const float button_a = to_empty ? ScanRamp((back - .36f) / .64f) : idle;
         if (!empty_entry && logo_a > .001f) {
-            DrawOctansLogo(g_panel.d2d_factory.Get(), ctx, center.x, center.y, 18.5f, blend_dark,
+            DrawBatterySentinelLogo(g_panel.d2d_factory.Get(), ctx, center.x, center.y, 18.5f, blend_dark,
                            false, g_panel.brand_anim_t, content_alpha * logo_a);
         }
         if (label_a > .001f) {
@@ -1203,7 +1203,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
         }
     } else if (cards_vis > 0.01f) {
         for (size_t i = 0; i < st.device_count && i < MAX_DEVICES; ++i) {
-            const octans_device_view_t &d = st.devices[i];
+            const batterysentinel_device_view_t &d = st.devices[i];
             const D2D1_RECT_F &cr = g_panel.card_rects[i];
             if (need_grid_clip && (cr.bottom < g_panel.grid_clip_rc.top - 4.0f || cr.top > g_panel.grid_clip_rc.bottom + 4.0f)) {
                 continue;
@@ -1266,7 +1266,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                 }
             }
 
-            /* Battery Visual Widget — adapts smoothly to Octans / Nebula / Pulsar / Quasar */
+            /* Battery Visual Widget — adapts smoothly to BatterySentinel / Nebula / Pulsar / Quasar */
             float cx = card_cx;
             float ring_cy = cr.top + 45.0f;
             float ring_r = 25.5f;
@@ -1280,8 +1280,8 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                 ctx->DrawEllipse(MakeEllipse(cx, ring_cy, halo_r, halo_r), brush.Get(), 2.2f * pulse);
             }
 
-            if (card_style == TRAY_STYLE_OCTANS) {
-                /* Scheme 1 (Octans, Default): Translucent 3-stop gradient liquid silhouette + gentle dual-layer wave */
+            if (card_style == TRAY_STYLE_BATTERYSENTINEL) {
+                /* Scheme 1 (BatterySentinel, Default): Translucent 3-stop gradient liquid silhouette + gentle dual-layer wave */
                 LiquidGradientColors lc = GetDeviceLiquidColors(d, card_palette);
                 float ca = content_alpha * card_alpha;
                 float wave_t = IsDeviceMuted(d) ? -1.0f : (g_panel.liquid_wave_sec + static_cast<float>(i) * 0.85f);
@@ -1300,7 +1300,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                     ca
                 );
 
-                if (d.power_state == OCTANS_PWR_CHARGING || d.power_state == OCTANS_PWR_FULL) {
+                if (d.power_state == BATTERYSENTINEL_PWR_CHARGING || d.power_state == BATTERYSENTINEL_PWR_FULL) {
                     float bx = cx + 19.0f;
                     float by = ring_cy + 18.0f;
                     float br = 8.2f;
@@ -1343,7 +1343,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                     false
                 );
 
-                if (d.power_state == OCTANS_PWR_CHARGING || d.power_state == OCTANS_PWR_FULL) {
+                if (d.power_state == BATTERYSENTINEL_PWR_CHARGING || d.power_state == BATTERYSENTINEL_PWR_FULL) {
                     float bx = cx;
                     float by = ring_cy + 23.0f;
                     float br = 7.8f;
@@ -1386,7 +1386,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                     false
                 );
 
-                if (d.power_state == OCTANS_PWR_CHARGING || d.power_state == OCTANS_PWR_FULL) {
+                if (d.power_state == BATTERYSENTINEL_PWR_CHARGING || d.power_state == BATTERYSENTINEL_PWR_FULL) {
                     set_card_col(accent);
                     DrawLightningBolt(g_panel.d2d_factory.Get(), ctx, brush.Get(), cx, ring_cy + 20.5f, 5.8f);
                 }
@@ -1406,7 +1406,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                         ring_r,
                         ring_stroke,
                         frac,
-                        (d.power_state == OCTANS_PWR_CHARGING)
+                        (d.power_state == BATTERYSENTINEL_PWR_CHARGING)
                     );
                 }
 
@@ -1421,7 +1421,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                     false
                 );
 
-                if (d.power_state == OCTANS_PWR_CHARGING || d.power_state == OCTANS_PWR_FULL) {
+                if (d.power_state == BATTERYSENTINEL_PWR_CHARGING || d.power_state == BATTERYSENTINEL_PWR_FULL) {
                     float bx = cx;
                     float by = ring_cy + ring_r;
                     float br = 8.2f;
@@ -1434,7 +1434,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
 
             /* Percentage (20pt SemiBold Tabular Figures) */
             wchar_t pct_buf[16] = {};
-            if (d.power_state == OCTANS_PWR_OFFLINE || d.battery_percent < 0) {
+            if (d.power_state == BATTERYSENTINEL_PWR_OFFLINE || d.battery_percent < 0) {
                 wcscpy(pct_buf, L"--");
             } else {
                 _snwprintf(pct_buf, 15, L"%d%%", static_cast<int>(roundf(g_panel.anims[i].display_pct)));
@@ -1457,7 +1457,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
             if (sem_kind == 1) {
                 set_card_col(card_palette.ring_low, 0.94f);
             } else if (sem_kind == 2) {
-                if (d.power_state == OCTANS_PWR_CHARGING) {
+                if (d.power_state == BATTERYSENTINEL_PWR_CHARGING) {
                     set_card_col(LerpColor(HexColor(0x0EA5E9, 1.0f), HexColor(0x38BDF8, 1.0f), tb), 0.94f);
                 } else {
                     set_card_col(LerpColor(HexColor(0x1EB870, 1.0f), HexColor(0x34DE89, 1.0f), tb), 0.94f);
@@ -1532,7 +1532,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                           r * scale_in, blend_dark, g_panel.scan_elapsed_sec,
                           content_alpha * field * scan_a, g_panel.scan_anim_variant);
             const float breath = .024f * sinf(g_panel.scan_elapsed_sec * 2.3f) * field;
-            DrawOctansLogo(g_panel.d2d_factory.Get(), ctx, vcx, vcy, r * (1.f + breath),
+            DrawBatterySentinelLogo(g_panel.d2d_factory.Get(), ctx, vcx, vcy, r * (1.f + breath),
                            blend_dark, false, empty_entry ? g_panel.brand_anim_t : 1.f,
                            content_alpha * (empty_entry ? 1.f : field) * scan_a);
 
@@ -1575,7 +1575,7 @@ static void RenderPanel(HDC paint_dc = nullptr) {
                             g_panel.tooltip_t > 0.02f);
 
         if (show_detail) {
-            const octans_device_view_t &td = st.devices[g_panel.tooltip_card];
+            const batterysentinel_device_view_t &td = st.devices[g_panel.tooltip_card];
             wchar_t tip_text[160] = {};
             FormatTooltipDetail(td, tip_text, 160);
             set_col(pal.text_primary, ClampF(g_panel.tooltip_t, 0.0f, 1.0f) * 0.92f);
@@ -1878,11 +1878,11 @@ static void StepAnimations() {
         g_panel.theme_blend = g_panel.theme_blend_target;
     }
 
-    /* 6. Gentle flowing dual-layer water wave for Octans (default liquid) style while panel is open */
+    /* 6. Gentle flowing dual-layer water wave for BatterySentinel (default liquid) style while panel is open */
     bool liquid_wave_active = false;
     if (st.device_count > 0 && st.scan_phase == SCAN_IDLE) {
         for (size_t i = 0; i < st.device_count && i < MAX_DEVICES; ++i) {
-            if (GetEffectiveDeviceStyle(st, st.devices[i].id) == TRAY_STYLE_OCTANS &&
+            if (GetEffectiveDeviceStyle(st, st.devices[i].id) == TRAY_STYLE_BATTERYSENTINEL &&
                 !IsDeviceMuted(st.devices[i]) && st.devices[i].battery_percent > 0 && st.devices[i].battery_percent < 100) {
                 liquid_wave_active = true;
                 break;
@@ -2248,7 +2248,7 @@ static void RandomizeScanAnimVariant() {
 }
 
 bool PanelInit() {
-    static const wchar_t *kPanelClass = L"OctansFlyoutWnd";
+    static const wchar_t *kPanelClass = L"BatterySentinelFlyoutWnd";
     HINSTANCE hinst = GetModuleHandleW(nullptr);
 
     WNDCLASSEXW wc = {};
@@ -2265,7 +2265,7 @@ bool PanelInit() {
     g_panel.hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
         kPanelClass,
-        L"Octans",
+        L"BatterySentinel",
         WS_POPUP,
         0, 0, 342, 338,
         nullptr,
@@ -2399,7 +2399,7 @@ static POINT ResolvePanelTaskbarAnchor() {
     return anchor;
 }
 
-void PanelOnDevicesChanged(const octans_device_view_t *devices, size_t count) {
+void PanelOnDevicesChanged(const batterysentinel_device_view_t *devices, size_t count) {
     if (count > MAX_DEVICES) count = MAX_DEVICES;
 
     /* Preserve smooth animation progress by matching device IDs across snapshots */
@@ -2480,13 +2480,13 @@ void PanelOnStyleChanged() {
     if (PanelIsVisible()) {
         RenderPanel();
         const UiState &st = GetState();
-        bool any_octans = (st.tray_style == TRAY_STYLE_OCTANS);
-        for (size_t i = 0; !any_octans && i < st.device_count && i < MAX_DEVICES; ++i) {
-            if (GetEffectiveDeviceStyle(st, st.devices[i].id) == TRAY_STYLE_OCTANS) {
-                any_octans = true;
+        bool any_batterysentinel = (st.tray_style == TRAY_STYLE_BATTERYSENTINEL);
+        for (size_t i = 0; !any_batterysentinel && i < st.device_count && i < MAX_DEVICES; ++i) {
+            if (GetEffectiveDeviceStyle(st, st.devices[i].id) == TRAY_STYLE_BATTERYSENTINEL) {
+                any_batterysentinel = true;
             }
         }
-        if (any_octans) {
+        if (any_batterysentinel) {
             StartAnimTimer(false);
         }
     }
@@ -2612,4 +2612,4 @@ HWND PanelGetHwnd() {
     return g_panel.hwnd;
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

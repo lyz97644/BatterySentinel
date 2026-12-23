@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 240" width="660" height="240">
+  <rect width="660" height="240" fill="#121826"/>
+  <g transform="translate(0 0) scale(1)">
+  <defs><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#D7DEE9"/><stop offset="1" stop-color="#97A3B8"/></linearGradient></defs>
+  <path fill="url(#sh)" d="M128 12 30 47v72c0 52 39 100 98 125 59-25 98-73 98-125V47L128 12z"/>
+  <rect x="70" y="116" width="108" height="68" rx="16" fill="none" stroke="#101B2E" stroke-width="12"/>
+  <rect x="182" y="134" width="12" height="32" rx="5" fill="#101B2E"/>
+  <path fill="#101B2E" d="M102 124 L126 124 L126 156 L158 156 L142 172 L102 172z"/>
+  <path fill="#0EA5E9" d="M167.4 40 L143.9 72.5 L165.8 72.5 L164.2 104 L189.4 71.25 L166.8 71.25z"/>
+  </g>
+  <path d="M276 76 L276 180M276 180 L366 180M396 76 L446 128M496 76 L446 128M446 128 L446 180M526 76 L626 76M626 76 L526 180M526 180 L626 180" fill="none" stroke="#E6ECF5" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="276" y="212" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13" fill="#94A3B8">BatterySentinel · by Leo (LYZ)</text>
+</svg>

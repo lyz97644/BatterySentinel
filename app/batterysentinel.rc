@@ -1,0 +1,30 @@
+#include "../include/batterysentinel_version.h"
+
+101 ICON "../assets/batterysentinel.ico"
+
+1 VERSIONINFO
+FILEVERSION BATTERYSENTINEL_VERSION_COMMA
+PRODUCTVERSION BATTERYSENTINEL_VERSION_COMMA
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "BatterySentinel"
+            VALUE "FileDescription", "BatterySentinel Wireless Peripheral Battery Monitor"
+            VALUE "FileVersion", BATTERYSENTINEL_VERSION_STR
+            VALUE "ProductVersion", BATTERYSENTINEL_VERSION_STR
+            VALUE "InternalName", "BatterySentinel"
+            VALUE "OriginalFilename", "BatterySentinel.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

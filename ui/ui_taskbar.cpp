@@ -10,7 +10,7 @@
 #include <mmsystem.h>
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT_PTR kTimerTooltip = 2;
 static constexpr UINT_PTR kTimerPlacement = 3;
@@ -749,12 +749,12 @@ static bool EnsureRenderResources(TaskbarWidget &widget, bool tooltip = false) {
     }
     if (!widget.dwrite && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
         reinterpret_cast<IUnknown **>(widget.dwrite.Put())))) return false;
-    if (regular && !widget.text && !CreateOctansTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.0f,
+    if (regular && !widget.text && !CreateBatterySentinelTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 12.0f,
             DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_FONT_STRETCH_NORMAL, false, widget.text)) return false;
-    if (bold && !widget.bold && !CreateOctansTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 12.f,
+    if (bold && !widget.bold && !CreateBatterySentinelTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 12.f,
             DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_FONT_STRETCH_NORMAL, false, widget.bold)) return false;
     if (tooltip && !widget.tip_fmt) {
-        if (CreateOctansTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 11.8f,
+        if (CreateBatterySentinelTextFormat(widget.dwrite.Get(), DWRITE_FONT_WEIGHT_REGULAR, 11.8f,
                 DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_FONT_STRETCH_NORMAL, false, widget.tip_fmt)) {
             widget.tip_fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
             widget.tip_fmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -780,7 +780,7 @@ static void HideCapsuleTooltip(TaskbarWidget &widget) {
 
 static bool EnsureTooltipWindow(TaskbarWidget &widget) {
     if (widget.tip_window) return true;
-    static const wchar_t *kTipClass = L"OctansTaskbarTip";
+    static const wchar_t *kTipClass = L"BatterySentinelTaskbarTip";
     static bool registered = false;
     HINSTANCE instance = GetModuleHandleW(nullptr);
     if (!registered) {
@@ -807,7 +807,7 @@ static void ShowCapsuleTooltip(TaskbarWidget &widget, int idx) {
         return;
     }
     const wchar_t *tip_txt = widget.items[idx].tooltip;
-    if (!tip_txt[0]) tip_txt = L"Octans";
+    if (!tip_txt[0]) tip_txt = L"BatterySentinel";
     if (!EnsureRenderResources(widget, true) || !widget.tip_fmt || !EnsureTooltipWindow(widget)) return;
 
     UINT dpi = widget.dpi >= 72 ? widget.dpi : 96;
@@ -2183,7 +2183,7 @@ static bool SyncWidget(TaskbarWidget &widget, const wchar_t *display,
     widget.display[CCHDEVICENAME - 1] = L'\0';
     if (!widget.window) {
         HINSTANCE instance = GetModuleHandleW(nullptr);
-        static const wchar_t *kClass = L"OctansTaskbarBattery";
+        static const wchar_t *kClass = L"BatterySentinelTaskbarBattery";
         static bool registered = false;
         if (!registered) {
             WNDCLASSW window_class = {};
@@ -2224,8 +2224,8 @@ static bool SyncWidget(TaskbarWidget &widget, const wchar_t *display,
         int percent = -1;
         const char *dev_id = "";
         if (!is_logo) {
-            const octans_device_view_t &device = *items[i].device;
-            percent = device.power_state == OCTANS_PWR_OFFLINE ? -1 : device.battery_percent;
+            const batterysentinel_device_view_t &device = *items[i].device;
+            percent = device.power_state == BATTERYSENTINEL_PWR_OFFLINE ? -1 : device.battery_percent;
             dev_id = device.id;
         }
         if (item.is_logo != is_logo || item.percent != percent) {
@@ -2257,7 +2257,7 @@ static bool SyncWidget(TaskbarWidget &widget, const wchar_t *display,
         strncpy(item.device_id, dev_id, sizeof(item.device_id) - 1);
         item.device_id[sizeof(item.device_id) - 1] = '\0';
 
-        const wchar_t *new_tip = (items[i].tooltip && items[i].tooltip[0]) ? items[i].tooltip : L"Octans";
+        const wchar_t *new_tip = (items[i].tooltip && items[i].tooltip[0]) ? items[i].tooltip : L"BatterySentinel";
         if (wcscmp(item.tooltip, new_tip) != 0) {
             wcsncpy(item.tooltip, new_tip, ARRAYSIZE(item.tooltip) - 1);
             item.tooltip[ARRAYSIZE(item.tooltip) - 1] = L'\0';
@@ -2573,4 +2573,4 @@ bool ConsumeDeviceDragClick(bool from_tray) {
     return GetTickCount64() < suppress_until[from_tray];
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

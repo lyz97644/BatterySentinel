@@ -1,5 +1,5 @@
-#ifndef OCTANS_FB_HMAC_WIN_H
-#define OCTANS_FB_HMAC_WIN_H
+#ifndef BATTERYSENTINEL_FB_HMAC_WIN_H
+#define BATTERYSENTINEL_FB_HMAC_WIN_H
 
 /*
  * On-demand HMAC-SHA256 via bcrypt.dll (no static bcrypt import).
@@ -12,7 +12,7 @@
 #include <windows.h>
 #include <stddef.h>
 
-static inline int octans_hmac_sha256(const char *key, size_t key_len,
+static inline int batterysentinel_hmac_sha256(const char *key, size_t key_len,
                                      const unsigned char *msg, size_t msg_len,
                                      unsigned char out[32]) {
     typedef LONG NTSTATUS_T;
@@ -65,4 +65,4 @@ static inline int octans_hmac_sha256(const char *key, size_t key_len,
     return 0;
 }
 
-#endif /* OCTANS_FB_HMAC_WIN_H */
+#endif /* BATTERYSENTINEL_FB_HMAC_WIN_H */

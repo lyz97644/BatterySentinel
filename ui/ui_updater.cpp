@@ -1,17 +1,17 @@
 #include "ui_updater.h"
-#include "octans_version.h"
+#include "batterysentinel_version.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 /* Default dual-source update endpoints (CN fast AtomGit primary + GitHub fallback) */
-static constexpr const wchar_t *kUrlAtomGitApi     = L"https://atomgit.com/api/v5/repos/gcw_dkdsv0bD/Octans/releases/latest";
-static constexpr const wchar_t *kUrlManifestCn     = L"https://raw.atomgit.com/gcw_dkdsv0bD/Octans/raw/main/latest.json";
-static constexpr const wchar_t *kUrlManifestGlobal = L"https://raw.githubusercontent.com/s0ng1v/Octans/main/latest.json";
-static constexpr const wchar_t *kUrlGithubApi      = L"https://api.github.com/repos/s0ng1v/Octans/releases/latest";
-static constexpr const wchar_t *kDefaultPageCn     = L"https://atomgit.com/gcw_dkdsv0bD/Octans/releases";
-static constexpr const wchar_t *kDefaultPageGlobal = L"https://github.com/s0ng1v/Octans/releases/latest";
+static constexpr const wchar_t *kUrlAtomGitApi     = L"https://atomgit.com/api/v5/repos/BatterySentinel/BatterySentinel/releases/latest";
+static constexpr const wchar_t *kUrlManifestCn     = L"https://raw.atomgit.com/BatterySentinel/BatterySentinel/raw/main/latest.json";
+static constexpr const wchar_t *kUrlManifestGlobal = L"https://raw.githubusercontent.com/BatterySentinel/BatterySentinel/main/latest.json";
+static constexpr const wchar_t *kUrlGithubApi      = L"https://api.github.com/repos/BatterySentinel/BatterySentinel/releases/latest";
+static constexpr const wchar_t *kDefaultPageCn     = L"https://atomgit.com/BatterySentinel/BatterySentinel/releases";
+static constexpr const wchar_t *kDefaultPageGlobal = L"https://github.com/BatterySentinel/BatterySentinel/releases/latest";
 
 /* ============================================================================
  * Minimal WinHTTP & CNG BCrypt Dynamic Bindings (ZERO static DLL imports!)
@@ -374,9 +374,9 @@ uint64_t GetCurrentUnixTimeSec() {
  * ============================================================================ */
 
 static HINTERNET OpenWinHttpSession(WinHttpApi &api) {
-    HINTERNET hSes = api.Open(L"Octans/" OCTANS_VERSION_WSTR, kWinHttpAccessAutomaticProxy, nullptr, nullptr, 0);
+    HINTERNET hSes = api.Open(L"BatterySentinel/" BATTERYSENTINEL_VERSION_WSTR, kWinHttpAccessAutomaticProxy, nullptr, nullptr, 0);
     if (!hSes) {
-        hSes = api.Open(L"Octans/" OCTANS_VERSION_WSTR, kWinHttpAccessDefaultProxy, nullptr, nullptr, 0);
+        hSes = api.Open(L"BatterySentinel/" BATTERYSENTINEL_VERSION_WSTR, kWinHttpAccessDefaultProxy, nullptr, nullptr, 0);
     }
     return hSes;
 }
@@ -459,8 +459,8 @@ int HttpPostJsonSync(const wchar_t *url, const char *body, size_t body_len,
     if (!api.CrackUrl(url, 0, 0, &uc)) return -1;
 
     bool is_https = (uc.nScheme == 2);
-    HINTERNET hSes = api.Open(L"Octans/" OCTANS_VERSION_WSTR, kWinHttpAccessAutomaticProxy, nullptr, nullptr, 0);
-    if (!hSes) hSes = api.Open(L"Octans/" OCTANS_VERSION_WSTR, kWinHttpAccessDefaultProxy, nullptr, nullptr, 0);
+    HINTERNET hSes = api.Open(L"BatterySentinel/" BATTERYSENTINEL_VERSION_WSTR, kWinHttpAccessAutomaticProxy, nullptr, nullptr, 0);
+    if (!hSes) hSes = api.Open(L"BatterySentinel/" BATTERYSENTINEL_VERSION_WSTR, kWinHttpAccessDefaultProxy, nullptr, nullptr, 0);
     if (!hSes) return -1;
 
     api.SetTimeouts(hSes, 4000, 4000, 6000, 8000);
@@ -650,9 +650,9 @@ static bool ParseRelease(char *body, bool cn, bool manifest, UpdateInfo *out) {
     if (!ValidVersion(ver)) return false;
     strcpy(out->latest_version, ver);
     char urls[2][256] = {};
-    static const char *const bases[] = {"https://atomgit.com/gcw_dkdsv0bD/Octans", "https://github.com/s0ng1v/Octans"};
+    static const char *const bases[] = {"https://atomgit.com/BatterySentinel/BatterySentinel", "https://github.com/BatterySentinel/BatterySentinel"};
     for (int i = 0; i < 2; ++i)
-        snprintf(urls[i], sizeof(urls[i]), "%s/releases/download/v%s/Octans-Setup-v%s.exe", bases[i], ver, ver);
+        snprintf(urls[i], sizeof(urls[i]), "%s/releases/download/v%s/BatterySentinel-Setup-v%s.exe", bases[i], ver, ver);
     if (manifest) {
         char url[300], sha[80];
         if (!JsonExtractString(body, "sha256", sha, sizeof(sha)) || !ValidDigest(sha) ||
@@ -669,7 +669,7 @@ static bool ParseRelease(char *body, bool cn, bool manifest, UpdateInfo *out) {
     FormatReleaseNotesFromMarkdown(raw, fmt, sizeof(fmt));
     Utf8ToWide(fmt, out->release_notes, 1024);
     out->used_cn_mirror = cn;
-    out->has_update = CompareSemver(ver, OCTANS_VERSION_STR) > 0;
+    out->has_update = CompareSemver(ver, BATTERYSENTINEL_VERSION_STR) > 0;
     return true;
 }
 
@@ -699,7 +699,7 @@ static bool ResolveUpdates(WinHttpApi &api, UpdateInfo *out, bool manual, volati
     }
     free(body);
     if (conflict || CompareSemver(highest, out->latest_version) > 0 ||
-        (manual && *out->latest_version && CompareSemver(out->latest_version, OCTANS_VERSION_STR) < 0)) {
+        (manual && *out->latest_version && CompareSemver(out->latest_version, BATTERYSENTINEL_VERSION_STR) < 0)) {
         *out = {};
         wcscpy(out->error_msg, L"更新源尚未同步或校验码不一致，请稍后重试。");
     }
@@ -707,6 +707,11 @@ static bool ResolveUpdates(WinHttpApi &api, UpdateInfo *out, bool manual, volati
 }
 
 bool CheckForUpdatesSync(UpdateInfo *out, bool manual, volatile LONG *cancel) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+    (void)manual; (void)cancel;
+    if (out) { *out = {}; }  /* Never check: report up-to-date, no network. */
+    return true;
+#endif
     if (!out) return false;
     *out = {};
     WinHttpApi api;
@@ -716,6 +721,11 @@ bool CheckForUpdatesSync(UpdateInfo *out, bool manual, volatile LONG *cancel) {
 }
 
 bool ConfirmUpdate(const UpdateInfo &previous, UpdateInfo *fresh) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+    (void)previous;
+    if (fresh) fresh->error_msg[0] = L'\0';
+    return false;
+#endif
     int cmp = CompareSemver(fresh->latest_version, previous.latest_version);
     if (fresh->has_update && cmp >= 0 && ValidDigest(fresh->sha256) &&
         (cmp || !previous.sha256[0] || !_stricmp(previous.sha256, fresh->sha256))) return true;
@@ -733,6 +743,12 @@ bool DownloadAndVerifyInstallerSync(
     size_t err_cap,
     volatile LONG *cancel
 ) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+    (void)info; (void)cb; (void)user_ctx; (void)cancel;
+    if (out_exe_path && out_cap > 0) out_exe_path[0] = L'\0';
+    if (err_msg && err_cap > 0) err_msg[0] = L'\0';
+    return false;
+#endif
     if (!out_exe_path || out_cap < 32) return false;
     out_exe_path[0] = L'\0';
     if (err_msg && err_cap > 0) err_msg[0] = L'\0';
@@ -753,7 +769,7 @@ bool DownloadAndVerifyInstallerSync(
     Utf8ToWide(info.latest_version, ver, ARRAYSIZE(ver));
     // A cancelled download can still be winding down when the user starts a new one.
     static volatile LONG sequence = 0;
-    if (_snwprintf_s(out_exe_path, out_cap, _TRUNCATE, L"%lsOctans-Setup-v%ls-%lu-%ld.exe",
+    if (_snwprintf_s(out_exe_path, out_cap, _TRUNCATE, L"%lsBatterySentinel-Setup-v%ls-%lu-%ld.exe",
                      tmp_dir, ver, GetCurrentProcessId(), InterlockedIncrement(&sequence)) < 0) return false;
     bool mismatch = false;
     const wchar_t *urls[] = {info.download_cn, info.download_global};
@@ -775,6 +791,10 @@ bool DownloadAndVerifyInstallerSync(
 }
 
 bool LaunchSilentInstaller(const wchar_t *exe_path) {
+#ifdef BATTERYSENTINEL_NO_UPDATER
+    (void)exe_path;
+    return false;  /* Never download or install. */
+#endif
     if (!exe_path || !exe_path[0]) return false;
     HINSTANCE res = ShellExecuteW(
         nullptr,
@@ -787,4 +807,4 @@ bool LaunchSilentInstaller(const wchar_t *exe_path) {
     return reinterpret_cast<intptr_t>(res) > 32;
 }
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */

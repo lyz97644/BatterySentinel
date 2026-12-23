@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_UPDATER_H
-#define OCTANS_UI_UPDATER_H
+#ifndef BATTERYSENTINEL_UI_UPDATER_H
+#define BATTERYSENTINEL_UI_UPDATER_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 struct UpdateInfo {
     char latest_version[32] = {};
@@ -45,7 +45,7 @@ bool DownloadAndVerifyInstallerSync(
     volatile LONG *cancel = nullptr
 );
 
-/* Launch verified Inno Setup installer silently to upgrade & relaunch Octans. */
+/* Launch verified Inno Setup installer silently to upgrade & relaunch BatterySentinel. */
 bool LaunchSilentInstaller(const wchar_t *exe_path);
 
 /* Shared on-demand WinHTTP helpers (winhttp.dll is loaded and freed per call). */
@@ -54,6 +54,6 @@ bool UpdaterHttpGetToBuffer(const wchar_t *url, char *out_buf, size_t max_bytes,
 int HttpPostJsonSync(const wchar_t *url, const char *body, size_t body_len,
                      char *resp, size_t resp_cap, size_t *resp_len);
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_UPDATER_H */
+#endif /* BATTERYSENTINEL_UI_UPDATER_H */

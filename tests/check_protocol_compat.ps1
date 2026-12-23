@@ -14,12 +14,12 @@ if (!$tag) {
     return
 }
 
-function Read-OctansProtocolTable([string]$source) {
+function Read-BatterySentinelProtocolTable([string]$source) {
     $source = $source -replace '(?s)/\*.*?\*/|//[^\r\n]*', ''
-    $variants = [regex]::Match($source, '(?s)enum octans_proto_variant\s*\{(.*?)\}').Groups[1].Value
+    $variants = [regex]::Match($source, '(?s)enum batterysentinel_proto_variant\s*\{(.*?)\}').Groups[1].Value
     $ids = @($variants.Split(',') | ForEach-Object { $_ -replace '\s', '' } | Where-Object { $_ })
-    $rows = [regex]::Matches($source, '(?ms)^\s*OCTANS_PROTO\((.*?)\),\s*$')
-    if (!$ids.Count -or !$rows.Count) { throw "Cannot read Octans protocol definitions." }
+    $rows = [regex]::Matches($source, '(?ms)^\s*BATTERYSENTINEL_PROTO\((.*?)\),\s*$')
+    if (!$ids.Count -or !$rows.Count) { throw "Cannot read BatterySentinel protocol definitions." }
     $keys = [System.Collections.Hashtable]::new([StringComparer]::Ordinal)
     foreach ($row in $rows) {
         # Ignore formatting only outside quoted brand/model strings.
@@ -32,8 +32,8 @@ function Read-OctansProtocolTable([string]$source) {
 
 $reference = git show "$($tag):engine/prototable.h"
 if ($LASTEXITCODE) { throw "Cannot read the protocol table at $tag." }
-$before = Read-OctansProtocolTable ($reference -join [Environment]::NewLine)
-$after = Read-OctansProtocolTable (Get-Content -LiteralPath $Candidate -Raw -Encoding UTF8)
+$before = Read-BatterySentinelProtocolTable ($reference -join [Environment]::NewLine)
+$after = Read-BatterySentinelProtocolTable (Get-Content -LiteralPath $Candidate -Raw -Encoding UTF8)
 for ($i = 0; $i -lt $before.Ids.Count; $i++) {
     if ($before.Ids[$i] -cne $after.Ids[$i]) {
         throw "Protocol ID $i changed from $($before.Ids[$i]) in $tag. Append new variants at the end."

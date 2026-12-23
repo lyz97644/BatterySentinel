@@ -11,13 +11,13 @@
 #include "../engine/diag.h"
 #include "../engine/diag_observer.h"
 #include "../engine/family_request.h"
-#include "octans_version.h"
+#include "batterysentinel_version.h"
 
 typedef struct capture capture_t;
 typedef struct channel {
     capture_t *owner;
-    octans_hid_info_t info;
-    octans_hid_dev_t dev;
+    batterysentinel_hid_info_t info;
+    batterysentinel_hid_dev_t dev;
     HANDLE reader;
     volatile LONG ended, closing;
     unsigned index, seen, open, input_count;
@@ -26,30 +26,30 @@ typedef struct channel {
     unsigned container, excluded;
     int described;
     volatile LONG focused;
-    octans_packet_t *packets;
+    batterysentinel_packet_t *packets;
 } channel_t;
 
 struct capture {
-    octans_capture_t *job;
+    batterysentinel_capture_t *job;
     SRWLOCK lock;
-    octans_textbuf_t text;
+    batterysentinel_textbuf_t text;
     HANDLE mutex, stop;
-    octans_target_t targets[2];
-    octans_target_t other[OCTANS_CHOICES];
+    batterysentinel_target_t targets[2];
+    batterysentinel_target_t other[BATTERYSENTINEL_CHOICES];
     int linking;
     int ambiguous[2];
     int targets_n, pad_count, bt_count;
-    octans_target_t baseline[OCTANS_CHOICES];
-    unsigned char absent[OCTANS_CHOICES];
+    batterysentinel_target_t baseline[BATTERYSENTINEL_CHOICES];
+    unsigned char absent[BATTERYSENTINEL_CHOICES];
     int baseline_n, recording;
     unsigned scans;
     unsigned channels_n, samples, polls, generation, next_control, next_peer;
     ULONGLONG controls_until;
-    octans_hid_info_t hid[OCTANS_MAX_HID_IFACES];
-    octans_hid_topology_t topo[OCTANS_MAX_HID_IFACES];
-    octans_bt_battery_t bt[OCTANS_MAX_BT_DEVICES];
-    octans_bt_evidence_t evidence[OCTANS_MAX_BT_DEVICES];
-    channel_t channels[OCTANS_MAX_HID_IFACES];
+    batterysentinel_hid_info_t hid[BATTERYSENTINEL_MAX_HID_IFACES];
+    batterysentinel_hid_topology_t topo[BATTERYSENTINEL_MAX_HID_IFACES];
+    batterysentinel_bt_battery_t bt[BATTERYSENTINEL_MAX_BT_DEVICES];
+    batterysentinel_bt_evidence_t evidence[BATTERYSENTINEL_MAX_BT_DEVICES];
+    channel_t channels[BATTERYSENTINEL_MAX_HID_IFACES];
     char last_view[2048];
     char pad_text[65536];
     char *hex;
@@ -58,7 +58,7 @@ struct capture {
 static LONG read_flag(volatile LONG *value) { return InterlockedCompareExchange(value, 0, 0); }
 static ULONGLONG elapsed(capture_t *c) { return GetTickCount64() - c->job->started; }
 static int stopping(capture_t *c) {
-    return read_flag(&c->job->cancel) || read_flag(&c->job->limited) || octans_hid_paused();
+    return read_flag(&c->job->cancel) || read_flag(&c->job->limited) || batterysentinel_hid_paused();
 }
 
 /* Always reserve space for a complete maximum-length HID report plus footer.
@@ -66,14 +66,14 @@ static int stopping(capture_t *c) {
 #define LINE_ROOM (65536u * 8u + 512u)
 #define HEAD_ROOM 256u
 static void write_line(capture_t *c, const char *fmt, ...) {
-    octans_textbuf_t *t = &c->text;
+    batterysentinel_textbuf_t *t = &c->text;
     if (read_flag(&c->job->limited)) return;
-    octans_tb_printf(t, "+%llums ", elapsed(c));
+    batterysentinel_tb_printf(t, "+%llums ", elapsed(c));
     va_list args;
     va_start(args, fmt);
-    octans_tb_vprintf(t, fmt, args);
+    batterysentinel_tb_vprintf(t, fmt, args);
     va_end(args);
-    octans_tb_printf(t, "\r\n");
+    batterysentinel_tb_printf(t, "\r\n");
     if (t->truncated || t->cap - t->len < LINE_ROOM + 1024u) {
         InterlockedExchange(&c->job->limited, 1);
         SetEvent(c->job->wake);
@@ -109,30 +109,30 @@ static void observe(void *ctx, const char *group, const char *line) {
     ReleaseSRWLockExclusive(&c->lock);
 }
 
-void octans_capture_free_packets(octans_packet_t **head) {
+void batterysentinel_capture_free_packets(batterysentinel_packet_t **head) {
     while (*head) {
-        octans_packet_t *p = *head;
+        batterysentinel_packet_t *p = *head;
         *head = p->next;
         HeapFree(GetProcessHeap(), 0, p);
     }
 }
 
-int octans_capture_packet(octans_packet_t **list, int source, const unsigned char *data,
+int batterysentinel_capture_packet(batterysentinel_packet_t **list, int source, const unsigned char *data,
                           size_t size, ULONGLONG ms, char *line, size_t cap) {
     if (!list || !size || size > 65535u || !data || !line || cap < size * 8 + 512) return -1;
     while (*list && ((*list)->rid != data[0] || (*list)->source != source)) list = &(*list)->next;
-    octans_packet_t *old = *list;
+    batterysentinel_packet_t *old = *list;
     if (old && old->size == size && !memcmp(old->bytes, data, size)) {
         ++old->count;
         old->last = ms;
         *line = 0;
         return 0;
     }
-    octans_textbuf_t tb;
-    octans_tb_init(&tb, line, cap, NULL);
+    batterysentinel_textbuf_t tb;
+    batterysentinel_tb_init(&tb, line, cap, NULL);
     if (old && old->count)
-        octans_tb_printf(&tb, "prev_repeat=%u first=%llums last=%llums ", old->count, old->first, old->last);
-    octans_tb_printf(&tb, "rid=%02X len=%zu data=", data[0], size);
+        batterysentinel_tb_printf(&tb, "prev_repeat=%u first=%llums last=%llums ", old->count, old->first, old->last);
+    batterysentinel_tb_printf(&tb, "rid=%02X len=%zu data=", data[0], size);
     static const char digits[] = "0123456789ABCDEF";
     for (size_t i = 0; i < size; ++i) {
         line[tb.len++] = digits[data[i] >> 4];
@@ -140,13 +140,13 @@ int octans_capture_packet(octans_packet_t **list, int source, const unsigned cha
     }
     line[tb.len] = 0;
     if (old) {
-        octans_tb_printf(&tb, " prev_len=%zu delta_0based=", old->size);
+        batterysentinel_tb_printf(&tb, " prev_len=%zu delta_0based=", old->size);
         for (size_t i = 0; i < size; ++i)
-            if (i >= old->size || data[i] != old->bytes[i]) octans_tb_printf(&tb, "%zX,", i);
+            if (i >= old->size || data[i] != old->bytes[i]) batterysentinel_tb_printf(&tb, "%zX,", i);
     }
     int change = old != NULL;
     if (!old || old->size != size) {
-        octans_packet_t *p = HeapAlloc(GetProcessHeap(), 0, sizeof(*p) + size);
+        batterysentinel_packet_t *p = HeapAlloc(GetProcessHeap(), 0, sizeof(*p) + size);
         if (!p) return -1;
         p->next = old ? old->next : NULL;
         if (old) HeapFree(GetProcessHeap(), 0, old);
@@ -166,7 +166,7 @@ static const char *const sources[] = {"stream", "feature", "input"};
 static void record(channel_t *ch, int src, const unsigned char *data, size_t n) {
     capture_t *c = ch->owner;
     AcquireSRWLockExclusive(&c->lock);
-    int rc = octans_capture_packet(&ch->packets, src, data, n, elapsed(c), c->hex, LINE_ROOM);
+    int rc = batterysentinel_capture_packet(&ch->packets, src, data, n, elapsed(c), c->hex, LINE_ROOM);
     if (!src) ++ch->input_count;
     InterlockedIncrement(&c->job->frames);
     if (rc == 2) InterlockedIncrement(&c->job->changes);
@@ -186,7 +186,7 @@ static void record(channel_t *ch, int src, const unsigned char *data, size_t n) 
 static DWORD WINAPI listen_proc(void *arg) {
     channel_t *ch = arg;
     capture_t *c = ch->owner;
-    octans_hid_dev_t *d = &ch->dev;
+    batterysentinel_hid_dev_t *d = &ch->dev;
     BYTE *buf = HeapAlloc(GetProcessHeap(), 0, d->input_len);
     DWORD error = buf ? 0 : ERROR_OUTOFMEMORY;
     HANDLE waits[] = {c->stop, d->h_event};
@@ -221,7 +221,7 @@ static DWORD WINAPI listen_proc(void *arg) {
     return 0;
 }
 
-static int telemetry_input(const octans_hid_info_t *i) {
+static int telemetry_input(const batterysentinel_hid_info_t *i) {
     return !i->is_system_exclusive && (i->usage_page >= 0xff00 || i->usage_page == 10 ||
            i->usage_page == 6 || i->usage_page == 0xa0ff || i->usage_page == 0x84 ||
            i->usage_page == 0x85 || (i->usage_page == 1 && (i->usage == 4 || i->usage == 5)));
@@ -229,7 +229,7 @@ static int telemetry_input(const octans_hid_info_t *i) {
 
 /* Broad capture has no confirmed owner. A vendor collection may also declare
  * keyboard, pointer or media controls. Exclude the entire mixed report ID. */
-int octans_capture_data_page(unsigned page) {
+int batterysentinel_capture_data_page(unsigned page) {
     return page>=0xff00 || page==0xa0ff || page==10 || page==6 || page==0x84 || page==0x85;
 }
 
@@ -238,11 +238,11 @@ static int allowed_ids(BYTE ids[256], const HIDP_VALUE_CAPS *vc, unsigned nv,
     BYTE blocked[256] = {0};
     for (unsigned i=0; i<nv; ++i) {
         ids[vc[i].ReportID] = 1;
-        blocked[vc[i].ReportID] |= !octans_capture_data_page(vc[i].UsagePage);
+        blocked[vc[i].ReportID] |= !batterysentinel_capture_data_page(vc[i].UsagePage);
     }
     for (unsigned i=0; i<nb; ++i) {
         ids[bc[i].ReportID] = 1;
-        blocked[bc[i].ReportID] |= !octans_capture_data_page(bc[i].UsagePage);
+        blocked[bc[i].ReportID] |= !batterysentinel_capture_data_page(bc[i].UsagePage);
     }
     int any = 0;
     for (unsigned i=0; i<256; ++i) {
@@ -264,10 +264,10 @@ static int input_filter(channel_t *ch) {
              (!nb || (bc && HidP_GetButtonCaps(HidP_Input,bc,&nb,pp)==HIDP_STATUS_SUCCESS));
     int watch = ok && allowed_ids(ch->safe_input,vc,nv,bc,nb);
     // Preserve unknown input IDs on exclusively vendor-data collections.
-    if (ok && octans_capture_data_page(ch->info.usage_page)) {
+    if (ok && batterysentinel_capture_data_page(ch->info.usage_page)) {
         int data_only = 1;
-        for (unsigned i=0; i<nv; ++i) data_only &= octans_capture_data_page(vc[i].UsagePage);
-        for (unsigned i=0; i<nb; ++i) data_only &= octans_capture_data_page(bc[i].UsagePage);
+        for (unsigned i=0; i<nv; ++i) data_only &= batterysentinel_capture_data_page(vc[i].UsagePage);
+        for (unsigned i=0; i<nb; ++i) data_only &= batterysentinel_capture_data_page(bc[i].UsagePage);
         if (data_only) { memset(ch->safe_input,1,sizeof(ch->safe_input)); watch=1; }
     }
     if (vc) HeapFree(GetProcessHeap(),0,vc);
@@ -280,14 +280,14 @@ static void close_channel(channel_t *ch) {
         CloseHandle(ch->reader);
         ch->reader = NULL;
     }
-    if (ch->open) octans_hid_close(&ch->dev);
+    if (ch->open) batterysentinel_hid_close(&ch->dev);
     ch->open = 0;
 }
 
-static void attach(capture_t *c, const octans_hid_info_t *i, octans_hid_topology_t *topo, int candidate, int focus) {
+static void attach(capture_t *c, const batterysentinel_hid_info_t *i, batterysentinel_hid_topology_t *topo, int candidate, int focus) {
     unsigned j = 0;
     while (j < c->channels_n && _wcsicmp(i->path, c->channels[j].info.path)) ++j;
-    if (j >= OCTANS_MAX_HID_IFACES) {
+    if (j >= BATTERYSENTINEL_MAX_HID_IFACES) {
         InterlockedExchange(&c->job->limited,1);
         return;
     }
@@ -323,13 +323,13 @@ static void attach(capture_t *c, const octans_hid_info_t *i, octans_hid_topology
     ReleaseSRWLockExclusive(&c->lock);
     ch->ended = ch->closing = 0;
     int watch = telemetry_input(i) && i->input_len;
-    ch->open = !octans_hid_open(i->path, 0, watch, &ch->dev);
+    ch->open = !batterysentinel_hid_open(i->path, 0, watch, &ch->dev);
     int filtered = watch && !input_filter(ch) && focus < 0;
     if (filtered) watch = 0;
     if (reopen && ch->open && !watch) return;
     char product[256], manufacturer[256];
-    octans_wide_to_utf8(i->product, product, sizeof(product));
-    octans_wide_to_utf8(i->manufacturer, manufacturer, sizeof(manufacturer));
+    batterysentinel_wide_to_utf8(i->product, product, sizeof(product));
+    batterysentinel_wide_to_utf8(i->manufacturer, manufacturer, sizeof(manufacturer));
     AcquireSRWLockExclusive(&c->lock);
     if (j == c->channels_n) ++c->channels_n;
     write_line(c, "[hid=%u] VID=%04X PID=%04X rev=%04X MI=%d UP=%04X:%04X IN=%u OUT=%u FEAT=%u "
@@ -340,7 +340,7 @@ static void attach(capture_t *c, const octans_hid_info_t *i, octans_hid_topology
     unsigned matches = 0;
     for (size_t k = 0; k < g_protocols_count; ++k) {
         const proto_entry_t *p = g_protocols + k;
-        if (!octans_proto_matches_iface(p, i)) continue;
+        if (!batterysentinel_proto_matches_iface(p, i)) continue;
         ++matches;
         write_line(c, "candidate=%s family=%u variant=%u transport=%u", p->name, p->family, p->variant, p->conn);
     }
@@ -353,7 +353,7 @@ static void attach(capture_t *c, const octans_hid_info_t *i, octans_hid_topology
     } else if (ch->open && !read_flag(&c->job->limited)) {
         /* Descriptor size is driver-dependent. Keep the coverage footer intact. */
         c->text.cap -= 1024;
-        octans_hid_dump_caps_tb(&ch->dev, &c->text);
+        batterysentinel_hid_dump_caps_tb(&ch->dev, &c->text);
         c->text.cap += 1024;
         if (c->text.truncated) {
             while (c->text.len && c->text.buf[c->text.len-1]!='\n') --c->text.len;
@@ -373,41 +373,41 @@ static void attach(capture_t *c, const octans_hid_info_t *i, octans_hid_topology
 }
 
 static size_t inventory(capture_t *c) {
-    size_t n = octans_hid_enumerate(c->hid, OCTANS_MAX_HID_IFACES);
+    size_t n = batterysentinel_hid_enumerate(c->hid, BATTERYSENTINEL_MAX_HID_IFACES);
     for (size_t j = 0; j < n; ++j) {
         memset(&c->topo[j], 0, sizeof(c->topo[j]));
-        octans_hid_query_topology(c->hid[j].path, &c->topo[j]);
+        batterysentinel_hid_query_topology(c->hid[j].path, &c->topo[j]);
     }
     return n;
 }
 
-static int same(const octans_target_t *t, const octans_hid_info_t *i, unsigned container) {
+static int same(const batterysentinel_target_t *t, const batterysentinel_hid_info_t *i, unsigned container) {
     return t->type == TARGET_HID && t->container == container && t->vid == i->vid &&
            t->pid == i->pid && !strcmp(t->group, i->group_key);
 }
 
 #define BIT(k) (1u << (k))
 enum { BRAND_HINT = 1, MODEL_HINT = 2, MODEL_REQUIRED = 4 };
-_Static_assert(OCTANS_CHOICES >= OCTANS_MAX_HID_IFACES + OCTANS_MAX_BT_DEVICES + 1, "capture inventory capacity");
+_Static_assert(BATTERYSENTINEL_CHOICES >= BATTERYSENTINEL_MAX_HID_IFACES + BATTERYSENTINEL_MAX_BT_DEVICES + 1, "capture inventory capacity");
 
-static void hints(octans_target_t *t, const octans_diag_request_t *req, const wchar_t *mfr, const wchar_t *name) {
-    if (octans_diag_hint_matches(mfr, name, req->brand_hint, NULL)) t->hints |= BRAND_HINT;
+static void hints(batterysentinel_target_t *t, const batterysentinel_diag_request_t *req, const wchar_t *mfr, const wchar_t *name) {
+    if (batterysentinel_diag_hint_matches(mfr, name, req->brand_hint, NULL)) t->hints |= BRAND_HINT;
     /* The broad report highlighter also matches individual words like "Pro". */
     if (*req->model_hint) {
         t->hints |= MODEL_REQUIRED;
-        if (octans_diag_hint_matches(L"", name, req->model_hint, NULL)) t->hints |= MODEL_HINT;
+        if (batterysentinel_diag_hint_matches(L"", name, req->model_hint, NULL)) t->hints |= MODEL_HINT;
     }
 }
 
-int octans_capture_groups(octans_target_t *out, const octans_hid_info_t *hid,
-                          const octans_hid_topology_t *topo, size_t n, const octans_diag_request_t *req) {
+int batterysentinel_capture_groups(batterysentinel_target_t *out, const batterysentinel_hid_info_t *hid,
+                          const batterysentinel_hid_topology_t *topo, size_t n, const batterysentinel_diag_request_t *req) {
     int count = 0;
     for (size_t j = 0; j < n; ++j) {
-        const octans_hid_info_t *i = hid + j;
+        const batterysentinel_hid_info_t *i = hid + j;
         unsigned id = topo[j].container_hash;
         int k = 0;
         while (k < count && !same(&out[k], i, id)) ++k;
-        octans_target_t *t = &out[k];
+        batterysentinel_target_t *t = &out[k];
         if (k == count) {
             ++count;
             memset(t, 0, sizeof(*t));
@@ -420,39 +420,39 @@ int octans_capture_groups(octans_target_t *out, const octans_hid_info_t *hid,
         ++t->count;
         if (!t->name[0]) wcscpy(t->name, i->product);
         hints(t, req, i->manufacturer, i->product);
-        if (i->is_bluetooth) t->conns |= BIT(OCTANS_CONN_BLUETOOTH);
-        if (i->usage_page == 1 && i->usage == 2) t->alternate |= BIT(OCTANS_DEV_MOUSE);
-        if (i->usage_page == 1 && i->usage == 6) t->alternate |= BIT(OCTANS_DEV_KEYBOARD);
+        if (i->is_bluetooth) t->conns |= BIT(BATTERYSENTINEL_CONN_BLUETOOTH);
+        if (i->usage_page == 1 && i->usage == 2) t->alternate |= BIT(BATTERYSENTINEL_DEV_MOUSE);
+        if (i->usage_page == 1 && i->usage == 6) t->alternate |= BIT(BATTERYSENTINEL_DEV_KEYBOARD);
         if ((i->usage_page == 1 && (i->usage == 4 || i->usage == 5)) || wcsstr(i->path, L"ig_"))
-            t->kinds |= BIT(OCTANS_DEV_GAMEPAD);
+            t->kinds |= BIT(BATTERYSENTINEL_DEV_GAMEPAD);
         /* Wildcards are probe candidates, never proof of a specific model or connection. */
         for (size_t p = 0; p < g_protocols_count; ++p) {
             const proto_entry_t *e = g_protocols + p;
-            if (octans_dec16(e->pid, 2u) == 0xffff || !octans_proto_matches_iface(e, i)) continue;
+            if (batterysentinel_dec16(e->pid, 2u) == 0xffff || !batterysentinel_proto_matches_iface(e, i)) continue;
             if (e->kind) t->kinds |= BIT(e->kind);
             if (e->conn && !i->is_bluetooth) t->conns |= BIT(e->conn);
         }
     }
     for (int k = 0; k < count; ++k) {
-        octans_target_t *t = out+k;
+        batterysentinel_target_t *t = out+k;
         if (!t->kinds) {
             size_t j = 0;
             while (j < n && !same(t, hid+j, topo[j].container_hash)) ++j;
-            int kind = octans_infer_kind_from_group(hid+j, hid, n);
-            if (!kind) kind = octans_bt_infer_kind(t->name, 0, 0, 0);
+            int kind = batterysentinel_infer_kind_from_group(hid+j, hid, n);
+            if (!kind) kind = batterysentinel_bt_infer_kind(t->name, 0, 0, 0);
             t->kinds = BIT(kind);
         } else t->alternate = 0;
         if (!t->conns) {
-            if (wcsstr(t->name, L"2.4")) t->conns = BIT(OCTANS_CONN_DONGLE_24G);
-            else if (octans_diag_hint_matches(L"", t->name, L"wired", NULL)) t->conns = BIT(OCTANS_CONN_WIRED);
+            if (wcsstr(t->name, L"2.4")) t->conns = BIT(BATTERYSENTINEL_CONN_DONGLE_24G);
+            else if (batterysentinel_diag_hint_matches(L"", t->name, L"wired", NULL)) t->conns = BIT(BATTERYSENTINEL_CONN_WIRED);
         }
     }
     return count;
 }
 
-static int appeared(const octans_target_t *t, const octans_target_t *previous, int n) {
+static int appeared(const batterysentinel_target_t *t, const batterysentinel_target_t *previous, int n) {
     for (int j = 0; j < n; ++j) {
-        const octans_target_t *p = previous+j;
+        const batterysentinel_target_t *p = previous+j;
         if (t->type == p->type && t->container == p->container && t->vid == p->vid &&
             t->pid == p->pid && !strcmp(t->group, p->group)) return t->live > p->live;
     }
@@ -461,18 +461,18 @@ static int appeared(const octans_target_t *t, const octans_target_t *previous, i
 
 /* A disappearing target must not silently switch the selection to the remaining mouse.
  * On retry, require a new group or a Bluetooth reconnection. */
-int octans_capture_match(const octans_target_t *choices, int n, int category, int conn,
-                         const octans_target_t *previous, int previous_n, const octans_target_t *wireless) {
+int batterysentinel_capture_match(const batterysentinel_target_t *choices, int n, int category, int conn,
+                         const batterysentinel_target_t *previous, int previous_n, const batterysentinel_target_t *wireless) {
     unsigned kinds = BIT(category);
-    if (category == OCTANS_DEV_HEADSET || category == OCTANS_DEV_EARBUDS)
-        kinds = BIT(OCTANS_DEV_HEADSET) | BIT(OCTANS_DEV_EARBUDS);
+    if (category == BATTERYSENTINEL_DEV_HEADSET || category == BATTERYSENTINEL_DEV_EARBUDS)
+        kinds = BIT(BATTERYSENTINEL_DEV_HEADSET) | BIT(BATTERYSENTINEL_DEV_EARBUDS);
     int winner = -2, uncertain = 0;
     unsigned best = 0;
     for (int i = 0; i < n; ++i) {
-        const octans_target_t *t = choices+i;
-        int bt = !!(t->conns & BIT(OCTANS_CONN_BLUETOOTH));
+        const batterysentinel_target_t *t = choices+i;
+        int bt = !!(t->conns & BIT(BATTERYSENTINEL_CONN_BLUETOOTH));
         if (t->type == TARGET_HID && !bt && ((!t->vid && !t->pid) || !_wcsicmp(t->name, L"HID VHF Driver"))) continue;
-        if (conn && (bt != (conn == OCTANS_CONN_BLUETOOTH) || (t->conns && !(t->conns & BIT(conn))))) continue;
+        if (conn && (bt != (conn == BATTERYSENTINEL_CONN_BLUETOOTH) || (t->conns && !(t->conns & BIT(conn))))) continue;
         if (previous && !appeared(t, previous, previous_n)) continue;
         if (t->type == TARGET_BT && !t->live) continue;
         if (wireless) {
@@ -480,8 +480,8 @@ int octans_capture_match(const octans_target_t *choices, int n, int category, in
             if ((wireless->vid != t->vid || !t->conns) && !(t->hints & MODEL_HINT) &&
                 (!t->name[0] || _wcsicmp(t->name, wireless->name))) continue;
         }
-        if (!(t->kinds & kinds) && category != OCTANS_DEV_OTHER) {
-            if (t->kinds != BIT(OCTANS_DEV_OTHER) && !(t->alternate & kinds)) continue;
+        if (!(t->kinds & kinds) && category != BATTERYSENTINEL_DEV_OTHER) {
+            if (t->kinds != BIT(BATTERYSENTINEL_DEV_OTHER) && !(t->alternate & kinds)) continue;
             if (!previous && !(t->hints & MODEL_HINT)) {
                 uncertain = 1;
                 continue;
@@ -491,7 +491,7 @@ int octans_capture_match(const octans_target_t *choices, int n, int category, in
             uncertain = 1;
             continue;
         }
-        if (!previous && category == OCTANS_DEV_OTHER && !(t->kinds & kinds) && !(t->hints & MODEL_HINT)) continue;
+        if (!previous && category == BATTERYSENTINEL_DEV_OTHER && !(t->kinds & kinds) && !(t->hints & MODEL_HINT)) continue;
         unsigned rank = previous ? 1 : 1 + t->hints;
         if (rank > best) { winner = i; best = rank; }
         else if (rank == best) winner = -1;
@@ -501,9 +501,9 @@ int octans_capture_match(const octans_target_t *choices, int n, int category, in
 }
 
 
-static int group_index(const octans_target_t *t, const octans_target_t *list, int n) {
+static int group_index(const batterysentinel_target_t *t, const batterysentinel_target_t *list, int n) {
     for (int i=0; i<n; ++i) {
-        const octans_target_t *p=list+i;
+        const batterysentinel_target_t *p=list+i;
         if (t->type==p->type && t->container==p->container && t->vid==p->vid &&
             t->pid==p->pid && !strcmp(t->group,p->group)) return i;
     }
@@ -512,18 +512,18 @@ static int group_index(const octans_target_t *t, const octans_target_t *list, in
 
 /* A unique initial guess or a newly plugged unrelated device is not proof.
  * A verified return must belong to a group that was actually disconnected. */
-int octans_capture_reconnect(const octans_target_t *baseline, int n, const octans_target_t *now, int count,
+int batterysentinel_capture_reconnect(const batterysentinel_target_t *baseline, int n, const batterysentinel_target_t *now, int count,
                              int category, int conn, unsigned char *absent, int *removed, int *arrived) {
     *removed = *arrived = 0;
     int result = -2;
     for (int k=0; k<n; ++k) {
-        const octans_target_t *t=baseline+k;
+        const batterysentinel_target_t *t=baseline+k;
         if (t->live<=0 || (t->type==TARGET_HID && !t->vid && !t->pid)) continue;
         int index=group_index(t,now,count);
         if (index<0 || now[index].live<=0) absent[k]=1;
         if (!absent[k]) continue;
-        const octans_target_t *candidate=index>=0 && now[index].live>0 ? now+index : t;
-        if (octans_capture_match(candidate,1,category,conn,baseline,0,NULL)<0) continue;
+        const batterysentinel_target_t *candidate=index>=0 && now[index].live>0 ? now+index : t;
+        if (batterysentinel_capture_match(candidate,1,category,conn,baseline,0,NULL)<0) continue;
         if (index<0 || now[index].live<=0) { *removed=1; continue; }
         ++*arrived;
         result = *arrived == 1 ? index : -1;
@@ -535,13 +535,13 @@ int octans_capture_reconnect(const octans_target_t *baseline, int n, const octan
 /* Path notifications preserve short disconnects even if enumeration sees no gap.
  * Only channel indices, never the private Windows paths, go into the report. */
 static void events(capture_t *c) {
-    octans_capture_t *job=c->job;
+    batterysentinel_capture_t *job=c->job;
     for (;;) {
         AcquireSRWLockExclusive(&job->event_lock);
         unsigned lost=job->event_lost;
         job->event_lost=0;
         int have=job->event_count>0;
-        octans_interface_event_t ev;
+        batterysentinel_interface_event_t ev;
         if (have) {
             ev=job->events[job->event_head];
             job->event_head=(job->event_head+1)%ARRAYSIZE(job->events);
@@ -571,17 +571,17 @@ static void events(capture_t *c) {
 
 static void scan(capture_t *c, size_t n);
 static void list(capture_t *c) {
-    octans_capture_t *job = c->job;
+    batterysentinel_capture_t *job = c->job;
     int retry = c->scans != 0;
     events(c);
     size_t n = inventory(c);
     scan(c,n);
     int old_count=job->count;
     if (retry) memcpy(c->other, job->choices, old_count * sizeof(*c->other));
-    job->count = octans_capture_groups(job->choices, c->hid, c->topo, n, &job->req);
-    size_t m = octans_bt_diagnose(c->bt, OCTANS_MAX_BT_DEVICES, c->evidence, NULL);
+    job->count = batterysentinel_capture_groups(job->choices, c->hid, c->topo, n, &job->req);
+    size_t m = batterysentinel_bt_diagnose(c->bt, BATTERYSENTINEL_MAX_BT_DEVICES, c->evidence, NULL);
     for (size_t j = 0; j < m; ++j) {
-        octans_bt_battery_t *b = c->bt + j;
+        batterysentinel_bt_battery_t *b = c->bt + j;
         if (!b->mac[0]) continue;
         unsigned container = c->evidence[j].container;
         int match = -1, hits = 0;
@@ -594,7 +594,7 @@ static void list(capture_t *c) {
                 }
             }
         }
-        octans_target_t *t;
+        batterysentinel_target_t *t;
         if (hits == 2 && match >= 0) {
             t = job->choices+match;
             snprintf(t->bt_group, sizeof(t->bt_group), "bt:%s", b->mac);
@@ -606,18 +606,18 @@ static void list(capture_t *c) {
             strcpy(t->bt_group, t->group);
             t->live = c->evidence[j].pnp;
         }
-        t->conns = BIT(OCTANS_CONN_BLUETOOTH);
-        if (!t->kinds || t->kinds == BIT(OCTANS_DEV_OTHER))
-            t->kinds = BIT(octans_bt_infer_kind(b->name, b->class_of_device, b->is_handsfree, b->has_audio_service));
+        t->conns = BIT(BATTERYSENTINEL_CONN_BLUETOOTH);
+        if (!t->kinds || t->kinds == BIT(BATTERYSENTINEL_DEV_OTHER))
+            t->kinds = BIT(batterysentinel_bt_infer_kind(b->name, b->class_of_device, b->is_handsfree, b->has_audio_service));
         if (*b->name) wcscpy(t->name, b->name);
         hints(t, &job->req, L"", b->name);
     }
-    int guess = octans_capture_match(job->choices,job->count,job->category,job->req.conn_hint,NULL,0,NULL);
+    int guess = batterysentinel_capture_match(job->choices,job->count,job->category,job->req.conn_hint,NULL,0,NULL);
     if (!retry) {
         c->baseline_n=job->count;
         memcpy(c->baseline,job->choices,job->count*sizeof(*c->baseline));
     }
-    job->selected=octans_capture_reconnect(c->baseline,c->baseline_n,job->choices,job->count,job->category,
+    job->selected=batterysentinel_capture_reconnect(c->baseline,c->baseline_n,job->choices,job->count,job->category,
                                            job->req.conn_hint,c->absent,&job->removed,&job->arrived);
     AcquireSRWLockExclusive(&c->lock);
     write_line(c,"[match] scan=%u cause=%s HID=%zu BT=%zu guess=%d confirmed=%d removed=%d returned=%d",
@@ -626,10 +626,10 @@ static void list(capture_t *c) {
     else if (job->removed) write_line(c,"[stage] disconnected");
     for (int pass=0; pass<=(retry?1:0); ++pass) {
         for (int i=0; i<(pass?old_count:job->count); ++i) {
-            const octans_target_t *t=pass?c->other+i:job->choices+i;
+            const batterysentinel_target_t *t=pass?c->other+i:job->choices+i;
             if (retry && !appeared(t,pass?job->choices:c->other,pass?job->count:old_count)) continue;
             char name[512];
-            octans_wide_to_utf8(t->name,name,sizeof(name));
+            batterysentinel_wide_to_utf8(t->name,name,sizeof(name));
             write_line(c,"  %s[%d] %04X:%04X name=\"%s\" interfaces=%d kinds=%X alternate=%X "
                        "links=%X brand_hit=%d model_hit=%d live=%d",
                        !retry?"initial":pass?"removed_or_offline":"arrived_or_online",i,t->vid,t->pid,name,
@@ -639,16 +639,16 @@ static void list(capture_t *c) {
     ReleaseSRWLockExclusive(&c->lock);
 }
 
-static void select_target(capture_t *c, const octans_target_t *t);
+static void select_target(capture_t *c, const batterysentinel_target_t *t);
 
 static void scan(capture_t *c, size_t n) {
-    octans_capture_t *job = c->job;
-    int count = octans_capture_groups(c->other,c->hid,c->topo,n,&job->req);
+    batterysentinel_capture_t *job = c->job;
+    int count = batterysentinel_capture_groups(c->other,c->hid,c->topo,n,&job->req);
     {
         AcquireSRWLockExclusive(&c->lock);
         write_line(c,"[inventory] generation=%u interfaces=%zu groups=%d",c->generation+1,n,count);
         for (int i=0; i<count; ++i) {
-            const octans_target_t *t = c->other+i;
+            const batterysentinel_target_t *t = c->other+i;
             write_line(c,"[candidate %d] id=%04X:%04X interfaces=%d kinds=%X alternate=%X links=%X hints=%X "
                        "new_since_match=%d",i,t->vid,t->pid,t->count,t->kinds,t->alternate,t->conns,t->hints,
                        c->scans && appeared(t,c->baseline,c->baseline_n));
@@ -656,7 +656,7 @@ static void scan(capture_t *c, size_t n) {
         ReleaseSRWLockExclusive(&c->lock);
     }
     if (c->linking && c->targets_n == 1) {
-        int index = octans_capture_match(c->other, count, job->category, OCTANS_CONN_WIRED,
+        int index = batterysentinel_capture_match(c->other, count, job->category, BATTERYSENTINEL_CONN_WIRED,
                                          job->choices, job->count, c->targets);
         if (index >= 0) select_target(c, c->other+index);
         else if (index == -1) c->linking = 0;
@@ -665,7 +665,7 @@ static void scan(capture_t *c, size_t n) {
     ++c->generation;
     AcquireSRWLockExclusive(&c->lock);
     for (int k = 0; k < c->targets_n; ++k) {
-        octans_target_t *t = &c->targets[k];
+        batterysentinel_target_t *t = &c->targets[k];
         c->ambiguous[k] = 0;
         for (size_t j = 0; j < n; ++j) {
             if (t->type == TARGET_HID && !strcmp(t->group, c->hid[j].group_key) &&
@@ -693,38 +693,38 @@ static void scan(capture_t *c, size_t n) {
     for (unsigned j=0; j<c->channels_n; ++j)
         if (c->channels[j].seen+1==c->generation) write_line(c,"[removal] hid=%u generation=%u",j,c->generation);
     write_line(c, "[presence] system_interfaces=%zu target_interfaces=%u inventory_at_limit=%d",
-               n, found, n == OCTANS_MAX_HID_IFACES);
+               n, found, n == BATTERYSENTINEL_MAX_HID_IFACES);
     ReleaseSRWLockExclusive(&c->lock);
 }
 
 static void bluetooth(capture_t *c) {
     const char *key = c->targets_n && c->targets->bt_group[0] ? c->targets->bt_group + 3 : NULL;
-    size_t n = octans_bt_diagnose(c->bt, OCTANS_MAX_BT_DEVICES, c->evidence, key);
+    size_t n = batterysentinel_bt_diagnose(c->bt, BATTERYSENTINEL_MAX_BT_DEVICES, c->evidence, key);
     AcquireSRWLockExclusive(&c->lock);
-    if (!key) write_line(c,"[bt inventory] devices=%zu at_limit=%d",n,n==OCTANS_MAX_BT_DEVICES);
+    if (!key) write_line(c,"[bt inventory] devices=%zu at_limit=%d",n,n==BATTERYSENTINEL_MAX_BT_DEVICES);
     int hit = 0;
     ULONGLONG until = GetTickCount64()+5000;
     size_t first = c->next_peer;
     int deferred = 0;
     for (size_t pos=0; pos<n; ++pos) {
         size_t i = (first+pos)%n;
-        octans_bt_battery_t *b = c->bt + i;
+        batterysentinel_bt_battery_t *b = c->bt + i;
         if (key && strcmp(key, b->mac)) continue;
-        octans_bt_evidence_t *e = c->evidence + i;
+        batterysentinel_bt_evidence_t *e = c->evidence + i;
         if (!key) {
             char name[256];
-            octans_wide_to_utf8(b->name,name,sizeof(name));
-            int kind = octans_bt_infer_kind(b->name,b->class_of_device,b->is_handsfree,b->has_audio_service);
+            batterysentinel_wide_to_utf8(b->name,name,sizeof(name));
+            int kind = batterysentinel_bt_infer_kind(b->name,b->class_of_device,b->is_handsfree,b->has_audio_service);
             write_line(c,"[bt candidate %zu] name=\"%s\" kind=%d",i,name,kind);
             int category = c->job->category;
-            int headset = (kind==OCTANS_DEV_HEADSET || kind==OCTANS_DEV_EARBUDS) &&
-                          (category==OCTANS_DEV_HEADSET || category==OCTANS_DEV_EARBUDS);
-            if (e->pnp!=0 && !stopping(c) && (kind==category || headset || kind==OCTANS_DEV_OTHER ||
-                category==OCTANS_DEV_OTHER || octans_diag_hint_matches(L"",b->name,
+            int headset = (kind==BATTERYSENTINEL_DEV_HEADSET || kind==BATTERYSENTINEL_DEV_EARBUDS) &&
+                          (category==BATTERYSENTINEL_DEV_HEADSET || category==BATTERYSENTINEL_DEV_EARBUDS);
+            if (e->pnp!=0 && !stopping(c) && (kind==category || headset || kind==BATTERYSENTINEL_DEV_OTHER ||
+                category==BATTERYSENTINEL_DEV_OTHER || batterysentinel_diag_hint_matches(L"",b->name,
                     c->job->req.brand_hint,c->job->req.model_hint))) {
                 if (GetTickCount64()<until) {
                     ReleaseSRWLockExclusive(&c->lock);
-                    octans_bt_verify_candidate(b,e);
+                    batterysentinel_bt_verify_candidate(b,e);
                     AcquireSRWLockExclusive(&c->lock);
                 } else {
                     if (!deferred++) c->next_peer=(unsigned)i;
@@ -746,7 +746,7 @@ static void bluetooth(capture_t *c) {
  * preserve zero, unknown and out-of-range readings alongside the raw bytes. */
 static void read_reports(channel_t *ch, HIDP_REPORT_TYPE type, unsigned length) {
     capture_t *c = ch->owner;
-    octans_hid_dev_t *d = &ch->dev;
+    batterysentinel_hid_dev_t *d = &ch->dev;
     if (!length || !d->preparsed) return;
     int feature = type == HidP_Feature;
     const char *name = feature ? "feature" : "input";
@@ -771,7 +771,7 @@ static void read_reports(channel_t *ch, HIDP_REPORT_TYPE type, unsigned length) 
     int broad = !read_flag(&ch->focused);
     if (broad) {
         if (!fail) allowed_ids(ids,vc,nv,bc,nb);
-        if (!nv && !nb && !fail && octans_capture_data_page(ch->info.usage_page)) ids[0]=1;
+        if (!nv && !nb && !fail && batterysentinel_capture_data_page(ch->info.usage_page)) ids[0]=1;
         if (!ch->described) {
             AcquireSRWLockExclusive(&c->lock);
             BYTE seen[256] = {0};
@@ -798,8 +798,8 @@ static void read_reports(channel_t *ch, HIDP_REPORT_TYPE type, unsigned length) 
         ULONGLONG start = GetTickCount64();
         if (start>=c->controls_until) break;
         InterlockedExchange64(&c->job->io_start, (LONG64)(c->controls_until-5000));
-        int rc = feature ? octans_hid_get_feature(d, (BYTE)id, buf, length)
-                         : octans_hid_get_input_report(d, (BYTE)id, buf, length);
+        int rc = feature ? batterysentinel_hid_get_feature(d, (BYTE)id, buf, length)
+                         : batterysentinel_hid_get_input_report(d, (BYTE)id, buf, length);
         InterlockedExchange64(&c->job->io_start, 0);
         int accepted = rc > 0 && (!broad || ids[buf[0]] || (!feature && ch->safe_input[buf[0]]));
         if (accepted) record(ch, feature ? 1 : 2, buf, (size_t)rc);
@@ -845,7 +845,7 @@ static void snapshot(capture_t *c) {
     ReleaseSRWLockExclusive(&c->lock);
     bluetooth(c);
     if (!stopping(c)) {
-        size_t len = octans_pad_diagnose(c->targets->vid, c->targets->pid, c->pad_text, sizeof(c->pad_text));
+        size_t len = batterysentinel_pad_diagnose(c->targets->vid, c->targets->pid, c->pad_text, sizeof(c->pad_text));
         int n = 0;
         const char *s = strstr(c->pad_text, "xinput present=");
         if (s && sscanf(s, "xinput present=%d", &n) == 1 && n > c->pad_count) c->pad_count = n;
@@ -865,7 +865,7 @@ static void snapshot(capture_t *c) {
                 (!ch->dev.feature_len && !(telemetry_input(&ch->info) && ch->dev.input_len))) continue;
             ULONGLONG now = GetTickCount64();
             DWORD budget = now<c->controls_until ? (DWORD)(c->controls_until-now) : 0;
-            DWORD wr = !budget ? WAIT_TIMEOUT : c->mutex ? octans_hid_wait(c->mutex, budget) : WAIT_FAILED;
+            DWORD wr = !budget ? WAIT_TIMEOUT : c->mutex ? batterysentinel_hid_wait(c->mutex, budget) : WAIT_FAILED;
             if (wr == WAIT_OBJECT_0 || wr == WAIT_ABANDONED) {
                 read_reports(ch, HidP_Feature, ch->dev.feature_len);
                 if (!ch->stalled) read_reports(ch, HidP_Input, ch->dev.input_len);
@@ -890,21 +890,21 @@ static void snapshot(capture_t *c) {
 }
 
 static void display(capture_t *c, int force) {
-    octans_capture_t *job = c->job;
+    batterysentinel_capture_t *job = c->job;
     char current[2048] = {0};
-    octans_textbuf_t tb;
-    octans_tb_init(&tb, current, sizeof(current), NULL);
+    batterysentinel_textbuf_t tb;
+    batterysentinel_tb_init(&tb, current, sizeof(current), NULL);
     AcquireSRWLockShared(&job->view_lock);
     for (size_t i = 0; i < job->view_count; ++i) {
-        const octans_device_view_t *v = &job->views[i];
+        const batterysentinel_device_view_t *v = &job->views[i];
         int match = 0;
         for (int j = 0; j < c->targets_n; ++j) {
-            octans_target_t *t = c->targets+j;
+            batterysentinel_target_t *t = c->targets+j;
             if (t->type == TARGET_HID && v->vid == t->vid && v->pid == t->pid) match = 1;
             if (t->bt_group[0] && !strcmp(t->bt_group, v->id)) match = 1;
         }
-        octans_tb_printf(&tb, " [target_hint=%d %04X:%04X conn=%d pct=%d %s mv=%u estimate=%u updated=%llu]",
-              match, v->vid, v->pid, v->conn, v->battery_percent, octans_diag_power_name(v->power_state),
+        batterysentinel_tb_printf(&tb, " [target_hint=%d %04X:%04X conn=%d pct=%d %s mv=%u estimate=%u updated=%llu]",
+              match, v->vid, v->pid, v->conn, v->battery_percent, batterysentinel_diag_power_name(v->power_state),
               v->voltage_mv, v->is_estimated, (unsigned long long)v->updated_ms);
     }
     ReleaseSRWLockShared(&job->view_lock);
@@ -916,8 +916,8 @@ static void display(capture_t *c, int force) {
 }
 
 static void finish(capture_t *c) {
-    octans_capture_t *job = c->job;
-    octans_observe(NULL, NULL);
+    batterysentinel_capture_t *job = c->job;
+    batterysentinel_observe(NULL, NULL);
     SetEvent(c->stop);
     for (unsigned i = 0; i < c->channels_n; ++i) close_channel(c->channels+i);
     unsigned marked = 0;
@@ -926,19 +926,19 @@ static void finish(capture_t *c) {
         if (read_flag(&ch->focused)) ++marked;
         write_line(c, "hid=%u stream_frames=%u excluded_frames=%u target=%ld", i, ch->input_count,
                    ch->excluded,read_flag(&ch->focused));
-        for (octans_packet_t *p = ch->packets; p; p = p->next) {
+        for (batterysentinel_packet_t *p = ch->packets; p; p = p->next) {
             if (p->count) write_line(c, "hid=%u %s rid=%02X repeat=%u first=%llums last=%llums",
                                      i, sources[p->source], p->rid, p->count, p->first, p->last);
         }
-        octans_capture_free_packets(&ch->packets);
+        batterysentinel_capture_free_packets(&ch->packets);
     }
-    if (octans_hid_paused() || c->text.truncated) InterlockedExchange(&job->limited, 1);
-    octans_tb_printf(&c->text, "[coverage] snapshots=%u frames=%ld changed=%ld errors=%ld monitor_lines=%u "
+    if (batterysentinel_hid_paused() || c->text.truncated) InterlockedExchange(&job->limited, 1);
+    batterysentinel_tb_printf(&c->text, "[coverage] snapshots=%u frames=%ld changed=%ld errors=%ld monitor_lines=%u "
                      "limit=%ld suspended=%d\r\n[end]\r\n", c->samples, job->frames, job->changes,
-                     job->errors, c->polls, job->limited, octans_hid_paused());
+                     job->errors, c->polls, job->limited, batterysentinel_hid_paused());
     char header[HEAD_ROOM];
     int n = snprintf(header, sizeof(header),
-        "#OCTANS-DIAG v2 ifaces=%u marked=%u ms=%llu trunc=%d%s\r\nHID=%u BT=%d XInput=%d\r\n",
+        "#BATTERYSENTINEL-DIAG v2 ifaces=%u marked=%u ms=%llu trunc=%d%s\r\nHID=%u BT=%d XInput=%d\r\n",
         c->channels_n, marked, elapsed(c), !!(job->limited || c->text.truncated),
         c->targets_n ? " broad=1 focused=1" : " broad=1 focused=0",
         c->channels_n, c->bt_count, c->pad_count);
@@ -947,9 +947,9 @@ static void finish(capture_t *c) {
     job->length = n + c->text.len;
 }
 
-static void select_target(capture_t *c, const octans_target_t *t) {
+static void select_target(capture_t *c, const batterysentinel_target_t *t) {
     char label[768];
-    octans_wide_to_utf8(t->name, label, sizeof(label));
+    batterysentinel_wide_to_utf8(t->name, label, sizeof(label));
     AcquireSRWLockExclusive(&c->lock);
     c->ambiguous[c->targets_n] = 1;
     c->targets[c->targets_n++] = *t;
@@ -959,19 +959,19 @@ static void select_target(capture_t *c, const octans_target_t *t) {
 }
 
 static int begin(capture_t *c) {
-    octans_capture_t *job = c->job;
-    job->report = HeapAlloc(GetProcessHeap(), 0, OCTANS_AGENT_REPORT_CAP);
+    batterysentinel_capture_t *job = c->job;
+    job->report = HeapAlloc(GetProcessHeap(), 0, BATTERYSENTINEL_AGENT_REPORT_CAP);
     c->hex = HeapAlloc(GetProcessHeap(), 0, LINE_ROOM);
     if (!job->report || !c->hex) return 0;
-    octans_tb_init(&c->text, job->report + HEAD_ROOM, OCTANS_AGENT_REPORT_CAP - HEAD_ROOM, NULL);
+    batterysentinel_tb_init(&c->text, job->report + HEAD_ROOM, BATTERYSENTINEL_AGENT_REPORT_CAP - HEAD_ROOM, NULL);
     char brand[192], model[256];
-    octans_wide_to_utf8(job->req.brand_hint, brand, sizeof(brand));
-    octans_wide_to_utf8(job->req.model_hint, model, sizeof(model));
+    batterysentinel_wide_to_utf8(job->req.brand_hint, brand, sizeof(brand));
+    batterysentinel_wide_to_utf8(job->req.model_hint, model, sizeof(model));
     unsigned long major, minor, build;
-    octans_diag_os_version(&major, &minor, &build);
+    batterysentinel_diag_os_version(&major, &minor, &build);
     SYSTEMTIME utc;
     GetSystemTime(&utc);
-    write_line(c, "Octans " OCTANS_VERSION_STR " Windows %lu.%lu.%lu UTC=%04u-%02u-%02uT%02u:%02u:%02uZ "
+    write_line(c, "BatterySentinel " BATTERYSENTINEL_VERSION_STR " Windows %lu.%lu.%lu UTC=%04u-%02u-%02uT%02u:%02u:%02uZ "
                "tick=%llu category=%d conn=%u brand=\"%s\" model=\"%s\"", major, minor, build,
                utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute, utc.wSecond, job->started,
                job->category, job->req.conn_hint, brand, model);
@@ -979,17 +979,17 @@ static int begin(capture_t *c) {
                "delta=hex_offsets monitor=%s UI=visible_model_candidates",
                job->monitor ? "normal_polls_only" : "not_running");
     write_line(c,"[stage] before_disconnect all_candidates=1 ordinary_input=excluded");
-    octans_observe(observe, c);
+    batterysentinel_observe(observe, c);
     return 1;
 }
 
-DWORD WINAPI octans_capture_run(void *arg) {
-    octans_capture_t *job = arg;
+DWORD WINAPI batterysentinel_capture_run(void *arg) {
+    batterysentinel_capture_t *job = arg;
     capture_t *c = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*c));
     if (!c) goto done;
     c->job = job;
     c->stop = CreateEventW(NULL, TRUE, FALSE, NULL);
-    c->mutex = CreateMutexW(NULL, FALSE, L"Local\\OctansHidPollMutex");
+    c->mutex = CreateMutexW(NULL, FALSE, L"Local\\BatterySentinelHidPollMutex");
     if (!c->stop) goto cleanup;
     ULONGLONG due = 0;
     static const char *const stages[] = {"", "refresh", "baseline", "power_off", "power_on",
@@ -1039,8 +1039,8 @@ DWORD WINAPI octans_capture_run(void *arg) {
                            c->targets_n ? job->selected : -1,c->scans);
                 ReleaseSRWLockExclusive(&c->lock);
             }
-            if (cmd == CAP_CABLE && !job->broad && !job->skipped && job->req.conn_hint != OCTANS_CONN_WIRED &&
-                c->targets->conns != BIT(OCTANS_CONN_WIRED))
+            if (cmd == CAP_CABLE && !job->broad && !job->skipped && job->req.conn_hint != BATTERYSENTINEL_CONN_WIRED &&
+                c->targets->conns != BIT(BATTERYSENTINEL_CONN_WIRED))
                 c->linking = 1;
             if (cmd == CAP_UNPLUG || cmd == CAP_FINISH) c->linking = 0;
             AcquireSRWLockExclusive(&c->lock);
@@ -1070,7 +1070,7 @@ DWORD WINAPI octans_capture_run(void *arg) {
         }
         if (cmd) {
             InterlockedExchange(&job->command, 0);
-            if (job->notify) PostMessageW(job->notify, WM_OCTANS_CAPTURE_READY, 0, 0);
+            if (job->notify) PostMessageW(job->notify, WM_BATTERYSENTINEL_CAPTURE_READY, 0, 0);
         }
         WaitForSingleObject(job->wake, c->text.buf ? 300 : INFINITE);
     }
@@ -1081,6 +1081,6 @@ cleanup:
     if (c->mutex) CloseHandle(c->mutex);
     HeapFree(GetProcessHeap(), 0, c);
 done:
-    octans_capture_release(job);
+    batterysentinel_capture_release(job);
     return 0;
 }

@@ -1,9 +1,9 @@
-#ifndef OCTANS_UI_PANEL_H
-#define OCTANS_UI_PANEL_H
+#ifndef BATTERYSENTINEL_UI_PANEL_H
+#define BATTERYSENTINEL_UI_PANEL_H
 
 #include "ui_internal.h"
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 bool PanelInit();
 void PanelReleaseIdleResources();
@@ -22,12 +22,12 @@ void PanelDismissFrame(float progress);
 bool PanelIsVisible();
 
 /* Update device list and smoothly animate battery ring transitions. */
-void PanelOnDevicesChanged(const octans_device_view_t *devices, size_t count);
+void PanelOnDevicesChanged(const batterysentinel_device_view_t *devices, size_t count);
 
 /* Update pinned device visual indicator immediately. */
 void PanelOnPinnedChanged();
 
-/* Update display style (Octans / Nebula / Pulsar) immediately. */
+/* Update display style (BatterySentinel / Nebula / Pulsar) immediately. */
 void PanelOnStyleChanged();
 
 /* Update scanning animation state immediately. */
@@ -45,6 +45,6 @@ void PanelOnRefreshCompleted();
 
 HWND PanelGetHwnd();
 
-} /* namespace octans_ui */
+} /* namespace batterysentinel_ui */
 
-#endif /* OCTANS_UI_PANEL_H */
+#endif /* BATTERYSENTINEL_UI_PANEL_H */

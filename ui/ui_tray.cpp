@@ -7,7 +7,7 @@
 #include "ui_fonts.h"
 #include <stdio.h>
 
-namespace octans_ui {
+namespace batterysentinel_ui {
 
 static constexpr UINT kSlotUidBase = 10;
 
@@ -156,7 +156,7 @@ static void UnpremultiplyBgra(void *bits, int w, int h) {
  *   - TRAY_STYLE_RING_GLYPH  : Full-bleed circular battery ring + centered panel-style white device icon
  *   - TRAY_STYLE_ICON_NUMBER : Split-stack top device icon (+ charging bolt) + bottom bold colored battery number */
 static HICON RenderTrayIcon(
-    const octans_device_view_t *dev,
+    const batterysentinel_device_view_t *dev,
     TrayStyle style,
     float tray_scale,
     int icon_px,
@@ -225,11 +225,11 @@ static HICON RenderTrayIcon(
             bool ended_draw = false;
 
             if (!dev) {
-                /* 0 pinned devices or no device detected: standalone transparent Octans Logo. */
+                /* 0 pinned devices or no device detected: standalone transparent BatterySentinel Logo. */
                 float logo_r = (s <= 1.0f)
                     ? (sz * LerpF(0.38f, 0.48f, s01))
                     : (sz * LerpF(0.48f, 0.50f, s_extra));
-                DrawOctansLogo(
+                DrawBatterySentinelLogo(
                     g_tray.d2d_factory.Get(),
                     rt.Get(),
                     cx, cy,
@@ -239,10 +239,10 @@ static HICON RenderTrayIcon(
                     1.0f,
                     1.0f
                 );
-            } else if (style == TRAY_STYLE_OCTANS) {
+            } else if (style == TRAY_STYLE_BATTERYSENTINEL) {
                 /* =====================================================================
-                 * SCHEME 1 (Octans, Default): Full-bleed Liquid Silhouette Fill
-                 * Static smooth 3-stop translucent gradient matching octans_liquid_battery_kit.
+                 * SCHEME 1 (BatterySentinel, Default): Full-bleed Liquid Silhouette Fill
+                 * Static smooth 3-stop translucent gradient matching batterysentinel_liquid_battery_kit.
                  * ===================================================================== */
                 float pct = (dev->battery_percent >= 0)
                     ? ClampF(static_cast<float>(dev->battery_percent) / 100.0f, 0.0f, 1.0f)
@@ -257,7 +257,7 @@ static HICON RenderTrayIcon(
 
                 /* 48x48 viewBox has ~5px..12px inner padding depending on peripheral kind;
                  * boost sil_sz cleanly so at s=0.50 the actual device silhouette spans ~90% of sz! */
-                bool is_wide_sil = (dev->kind == OCTANS_DEV_KEYBOARD || dev->kind == OCTANS_DEV_GAMEPAD);
+                bool is_wide_sil = (dev->kind == BATTERYSENTINEL_DEV_KEYBOARD || dev->kind == BATTERYSENTINEL_DEV_GAMEPAD);
                 float base_50 = is_wide_sil ? 1.12f : 1.22f;
                 float sil_ratio = (s01 <= 0.50f)
                     ? LerpF(base_50 * 0.78f, base_50, s01 * 2.0f)
@@ -282,7 +282,7 @@ static HICON RenderTrayIcon(
                     1.0f
                 );
 
-                if (dev->power_state == OCTANS_PWR_CHARGING) {
+                if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                     float br = sz * 0.20f;
                     float bx = sz - br - 0.5f;
                     float by = sz - br - 0.5f;
@@ -308,9 +308,9 @@ static HICON RenderTrayIcon(
                 D2D1_COLOR_F num_col = GetDeviceAccentColor(*dev, pal, TRAY_STYLE_QUASAR);
                 if (!muted_dev && dev->battery_percent >= 0) {
                     if (!tb_dark) {
-                        if (dev->power_state == OCTANS_PWR_CHARGING) {
+                        if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                             num_col = HexColor(0x14B4FF, 1.0f);
-                        } else if (dev->power_state == OCTANS_PWR_FULL || dev->battery_percent > 40) {
+                        } else if (dev->power_state == BATTERYSENTINEL_PWR_FULL || dev->battery_percent > 40) {
                             num_col = HexColor(0x0EA85C, 1.0f);
                         } else if (dev->is_low_battery || dev->battery_percent <= 10) {
                             num_col = HexColor(0xFF4258, 1.0f);
@@ -318,9 +318,9 @@ static HICON RenderTrayIcon(
                             num_col = HexColor(0xFF9814, 1.0f);
                         }
                     } else {
-                        if (dev->power_state == OCTANS_PWR_CHARGING) {
+                        if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                             num_col = HexColor(0x46C8FF, 1.0f);
-                        } else if (dev->power_state == OCTANS_PWR_FULL || dev->battery_percent > 40) {
+                        } else if (dev->power_state == BATTERYSENTINEL_PWR_FULL || dev->battery_percent > 40) {
                             num_col = HexColor(0x24CC7A, 1.0f);
                         } else if (dev->is_low_battery || dev->battery_percent <= 10) {
                             num_col = HexColor(0xFF6475, 1.0f);
@@ -356,7 +356,7 @@ static HICON RenderTrayIcon(
 
                 /* Prepare HUGE 1:1 geometric sans-serif hero digits */
                 wchar_t num_buf[8] = {};
-                if (dev->power_state == OCTANS_PWR_OFFLINE || dev->battery_percent < 0) {
+                if (dev->power_state == BATTERYSENTINEL_PWR_OFFLINE || dev->battery_percent < 0) {
                     wcscpy(num_buf, L"--");
                 } else {
                     _snwprintf(num_buf, 7, L"%d", static_cast<int>(dev->battery_percent));
@@ -434,14 +434,14 @@ static HICON RenderTrayIcon(
                 float bot_pad = sz * ((s_extra > 0.0f)
                     ? LerpF(0.06f, 0.05f, s_extra)
                     : LerpF(0.09f, 0.06f, s01));
-                if (dev->kind == OCTANS_DEV_SPEAKER) {
+                if (dev->kind == BATTERYSENTINEL_DEV_SPEAKER) {
                     bot_pad = sz * ((s_extra > 0.0f)
                         ? LerpF(0.008f, 0.005f, s_extra)
                         : LerpF(0.018f, 0.008f, s01));
                 }
                 float draw_y = (sz - bot_pad) - baseline;
 
-                bool show_bolt = (dev->power_state == OCTANS_PWR_CHARGING);
+                bool show_bolt = (dev->power_state == BATTERYSENTINEL_PWR_CHARGING);
                 float bolt_x = sz - sz * 0.16f;
                 float bolt_y = sz * 0.17f;
                 float bolt_r = sz * 0.155f;
@@ -529,9 +529,9 @@ static HICON RenderTrayIcon(
                 D2D1_COLOR_F num_col = GetDeviceAccentColor(*dev, pal, TRAY_STYLE_PULSAR);
                 if (!muted_dev && dev->battery_percent >= 0) {
                     if (!tb_dark) {
-                        if (dev->power_state == OCTANS_PWR_CHARGING) {
+                        if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                             num_col = HexColor(0x14B4FF, 1.0f);
-                        } else if (dev->power_state == OCTANS_PWR_FULL || dev->battery_percent > 40) {
+                        } else if (dev->power_state == BATTERYSENTINEL_PWR_FULL || dev->battery_percent > 40) {
                             num_col = HexColor(0x0EA85C, 1.0f);
                         } else if (dev->is_low_battery || dev->battery_percent <= 10) {
                             num_col = HexColor(0xFF4258, 1.0f);
@@ -539,9 +539,9 @@ static HICON RenderTrayIcon(
                             num_col = HexColor(0xFF9814, 1.0f);
                         }
                     } else {
-                        if (dev->power_state == OCTANS_PWR_CHARGING) {
+                        if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                             num_col = HexColor(0x46C8FF, 1.0f);
-                        } else if (dev->power_state == OCTANS_PWR_FULL || dev->battery_percent > 40) {
+                        } else if (dev->power_state == BATTERYSENTINEL_PWR_FULL || dev->battery_percent > 40) {
                             num_col = HexColor(0x24CC7A, 1.0f);
                         } else if (dev->is_low_battery || dev->battery_percent <= 10) {
                             num_col = HexColor(0xFF6475, 1.0f);
@@ -574,13 +574,13 @@ static HICON RenderTrayIcon(
 
                 float h_fac = 1.16f, w_fac = 0.88f;
                 switch (dev->kind) {
-                    case OCTANS_DEV_MOUSE:    h_fac = 2.10f; w_fac = 0.72f; break;
-                    case OCTANS_DEV_KEYBOARD: h_fac = 1.38f; w_fac = 1.06f; break;
-                    case OCTANS_DEV_HEADSET:  h_fac = 1.78f; w_fac = 0.99f; break;
-                    case OCTANS_DEV_GAMEPAD:  h_fac = 1.52f; w_fac = 1.11f; break;
-                    case OCTANS_DEV_EARBUDS:  h_fac = 1.92f; w_fac = 1.02f; break;
-                    case OCTANS_DEV_SPEAKER:  h_fac = 1.785f; w_fac = 0.745f; break;
-                    case OCTANS_DEV_STYLUS:   h_fac = 1.52f; w_fac = 0.65f; break;
+                    case BATTERYSENTINEL_DEV_MOUSE:    h_fac = 2.10f; w_fac = 0.72f; break;
+                    case BATTERYSENTINEL_DEV_KEYBOARD: h_fac = 1.38f; w_fac = 1.06f; break;
+                    case BATTERYSENTINEL_DEV_HEADSET:  h_fac = 1.78f; w_fac = 0.99f; break;
+                    case BATTERYSENTINEL_DEV_GAMEPAD:  h_fac = 1.52f; w_fac = 1.11f; break;
+                    case BATTERYSENTINEL_DEV_EARBUDS:  h_fac = 1.92f; w_fac = 1.02f; break;
+                    case BATTERYSENTINEL_DEV_SPEAKER:  h_fac = 1.785f; w_fac = 0.745f; break;
+                    case BATTERYSENTINEL_DEV_STYLUS:   h_fac = 1.52f; w_fac = 0.65f; break;
                     default:                  h_fac = 1.16f; w_fac = 0.88f; break;
                 }
                 float g_half = target_icon_h / h_fac;
@@ -594,7 +594,7 @@ static HICON RenderTrayIcon(
                     DrawDeviceGlyph(g_tray.d2d_factory.Get(), rt.Get(), ink_brush.Get(), dev->kind, cx, g_cy, g_half, true);
                 }
 
-                if (dev->power_state == OCTANS_PWR_CHARGING && num_brush) {
+                if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING && num_brush) {
                     float br = sz * ((s_extra > 0.0f) ? LerpF(0.150f, 0.162f, s_extra) : LerpF(0.128f, 0.150f, s01));
                     float bx = sz - br - 0.5f;
                     float by = g_cy;
@@ -610,7 +610,7 @@ static HICON RenderTrayIcon(
                 }
 
                 wchar_t num_buf[8] = {};
-                if (dev->power_state == OCTANS_PWR_OFFLINE || dev->battery_percent < 0) {
+                if (dev->power_state == BATTERYSENTINEL_PWR_OFFLINE || dev->battery_percent < 0) {
                     wcscpy(num_buf, L"--");
                 } else {
                     _snwprintf(num_buf, 7, L"%d", static_cast<int>(dev->battery_percent));
@@ -771,13 +771,13 @@ static HICON RenderTrayIcon(
                 if (ink_brush) {
                     float diag_factor = 0.95f;
                     switch (dev->kind) {
-                        case OCTANS_DEV_MOUSE:    diag_factor = 0.97f; break;
-                        case OCTANS_DEV_KEYBOARD: diag_factor = 1.06f; break;
-                        case OCTANS_DEV_HEADSET:  diag_factor = 1.13f; break;
-                        case OCTANS_DEV_GAMEPAD:  diag_factor = 1.18f; break;
-                        case OCTANS_DEV_EARBUDS:  diag_factor = 1.24f; break;
-                        case OCTANS_DEV_SPEAKER:  diag_factor = 1.02f; break;
-                        case OCTANS_DEV_STYLUS:   diag_factor = 0.85f; break;
+                        case BATTERYSENTINEL_DEV_MOUSE:    diag_factor = 0.97f; break;
+                        case BATTERYSENTINEL_DEV_KEYBOARD: diag_factor = 1.06f; break;
+                        case BATTERYSENTINEL_DEV_HEADSET:  diag_factor = 1.13f; break;
+                        case BATTERYSENTINEL_DEV_GAMEPAD:  diag_factor = 1.18f; break;
+                        case BATTERYSENTINEL_DEV_EARBUDS:  diag_factor = 1.24f; break;
+                        case BATTERYSENTINEL_DEV_SPEAKER:  diag_factor = 1.02f; break;
+                        case BATTERYSENTINEL_DEV_STYLUS:   diag_factor = 0.85f; break;
                         default:                  diag_factor = 0.95f; break;
                     }
                     float min_gap = outer_r * 0.115f;
@@ -797,7 +797,7 @@ static HICON RenderTrayIcon(
                     );
                 }
 
-                if (dev->power_state == OCTANS_PWR_CHARGING) {
+                if (dev->power_state == BATTERYSENTINEL_PWR_CHARGING) {
                     float bx = sz - sz * 0.19f;
                     float by = sz - sz * 0.19f;
                     float br = sz * 0.21f;
@@ -880,7 +880,7 @@ static HICON RenderTrayIcon(
 
 HICON RenderCapsuleIcon(const char *id, int px, bool dark, CapsuleInk &ink) {
     const auto &st = GetState();
-    const octans_device_view_t *dev = nullptr;
+    const batterysentinel_device_view_t *dev = nullptr;
     for (size_t i = 0; i < st.device_count; ++i) {
         if (id[0] && strcmp(st.devices[i].id, id) == 0) { dev = &st.devices[i]; break; }
     }
@@ -890,18 +890,18 @@ HICON RenderCapsuleIcon(const char *id, int px, bool dark, CapsuleInk &ink) {
                           dev ? GetEffectiveDeviceScale(st, id) : st.tray_scale, px * samples, dark, samples, &ink);
 }
 
-static void FormatSingleDeviceLine(const octans_device_view_t &d, wchar_t *line, size_t cap, bool prefix_newline) {
+static void FormatSingleDeviceLine(const batterysentinel_device_view_t &d, wchar_t *line, size_t cap, bool prefix_newline) {
     const wchar_t *nl = prefix_newline ? L"\n" : L"";
     const wchar_t *nm = d.name[0] ? d.name : L"Device";
-    if (d.power_state == OCTANS_PWR_OFFLINE) {
+    if (d.power_state == BATTERYSENTINEL_PWR_OFFLINE) {
         _snwprintf(line, cap - 1, L"%ls%ls: %ls", nl, nm, Tr(STR_PWR_OFFLINE));
-    } else if (d.power_state == OCTANS_PWR_SLEEPING) {
+    } else if (d.power_state == BATTERYSENTINEL_PWR_SLEEPING) {
         if (d.battery_percent >= 0) {
             _snwprintf(line, cap - 1, L"%ls%ls: %d%% (%ls)", nl, nm, static_cast<int>(d.battery_percent), Tr(STR_PWR_SLEEPING));
         } else {
             _snwprintf(line, cap - 1, L"%ls%ls: %ls", nl, nm, Tr(STR_PWR_SLEEPING));
         }
-    } else if (d.power_state == OCTANS_PWR_CHARGING) {
+    } else if (d.power_state == BATTERYSENTINEL_PWR_CHARGING) {
         _snwprintf(line, cap - 1, L"%ls%ls: %d%% (%ls)", nl, nm, static_cast<int>(d.battery_percent), Tr(STR_PWR_CHARGING));
     } else if (d.battery_percent >= 0) {
         _snwprintf(line, cap - 1, L"%ls%ls: %d%%", nl, nm, static_cast<int>(d.battery_percent));
@@ -911,7 +911,7 @@ static void FormatSingleDeviceLine(const octans_device_view_t &d, wchar_t *line,
     line[cap - 1] = L'\0';
 }
 
-static void BuildPinnedDeviceTooltip(wchar_t *out, size_t out_cap, const octans_device_view_t &d) {
+static void BuildPinnedDeviceTooltip(wchar_t *out, size_t out_cap, const batterysentinel_device_view_t &d) {
     FormatSingleDeviceLine(d, out, out_cap, false);
     if (d.voltage_mv > 0) {
         wchar_t extra[32] = {};
@@ -983,7 +983,7 @@ static_assert(TrayBackground(true, true, false));
 static bool EnsureTraySlotIcon(
     size_t slot_index,
     const char *device_id,
-    const octans_device_view_t *dev,
+    const batterysentinel_device_view_t *dev,
     TrayStyle style,
     float tray_scale,
     int icon_px,
@@ -1042,7 +1042,7 @@ static bool EnsureTraySlotIcon(
 static void UpsertTraySlot(
     size_t slot_index,
     const char *device_id,
-    const octans_device_view_t *dev,
+    const batterysentinel_device_view_t *dev,
     const wchar_t *tooltip,
     TrayStyle style,
     float tray_scale,
@@ -1056,7 +1056,7 @@ static void UpsertTraySlot(
     GUID guid = MakeSlotGuid(static_cast<uint8_t>(slot_index));
 
     bool icon_dirty = EnsureTraySlotIcon(slot_index, device_id, dev, style, tray_scale, icon_px, tb_dark) || force_icon_push;
-    const wchar_t *safe_tip = tooltip ? tooltip : L"Octans";
+    const wchar_t *safe_tip = tooltip ? tooltip : L"BatterySentinel";
     bool tip_dirty = (!slot.active || wcscmp(slot.last_tip, safe_tip) != 0);
 
     if (!icon_dirty && !tip_dirty) {
@@ -1190,7 +1190,7 @@ bool TrayInit(HWND host_hwnd) {
     int icon_px = GetTrayIconPx(dpi);
     bool tb_dark = DetectTaskbarDarkMode();
     /* Initialize Slot 0 immediately so our primary taskbar slot stays stable from launch! */
-    UpsertTraySlot(0, nullptr, nullptr, L"Octans", st.tray_style, st.tray_scale, icon_px, tb_dark);
+    UpsertTraySlot(0, nullptr, nullptr, L"BatterySentinel", st.tray_style, st.tray_scale, icon_px, tb_dark);
     UpdateTrayInitRetry(!g_tray.slots[0].active);
     return g_tray.slots[0].active;
 }
@@ -1208,7 +1208,7 @@ void TrayShutdown() {
 }
 
 void TraySyncAll(
-    const octans_device_view_t *devices,
+    const batterysentinel_device_view_t *devices,
     size_t count,
     const char (*pinned_ids)[64],
     size_t pinned_count,
@@ -1280,7 +1280,7 @@ void TraySyncAll(
             if (g_tray.slots[s].active || g_tray.slots[s].hicon) RemoveTraySlot(g_tray.slots[s]);
         }
         if (st.display_mode == DISPLAY_MODE_TASKBAR_ONLY && want_taskbar) {
-            /* Taskbar-only with 0 pinned devices: show standalone Octans Logo capsule on taskbar
+            /* Taskbar-only with 0 pinned devices: show standalone BatterySentinel Logo capsule on taskbar
              * and remove system tray icons (falling back to Tray Slot 0 if taskbar is unavailable). */
             bool logo_dirty = EnsureTraySlotIcon(0, nullptr, nullptr, style, tray_scale, icon_px, tb_dark);
             TaskbarBatteryView logo_item = { g_tray.slots[0].hicon, nullptr, tip };
@@ -1542,7 +1542,8 @@ void TrayReleaseRenderCache() {
     g_tray.d2d_factory.Reset();
 }
 
-void TrayShowWarningBalloon(const char *preferred_device_id, const wchar_t *title, const wchar_t *body) {
+void TrayShowBalloon(const char *preferred_device_id, const wchar_t *title,
+                     const wchar_t *body, DWORD info_flags) {
     if (!g_tray.host_hwnd || !title || !body || !body[0]) return;
 
     int slot_idx = -1;
@@ -1574,7 +1575,7 @@ void TrayShowWarningBalloon(const char *preferred_device_id, const wchar_t *titl
         nid.uFlags |= NIF_GUID;
         nid.guidItem = slot.guid;
     }
-    nid.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
+    nid.dwInfoFlags = (info_flags & (NIIF_ICON_MASK | NIIF_NOSOUND)) | NIIF_RESPECT_QUIET_TIME;
     wcsncpy(nid.szInfoTitle, title, 63);
     nid.szInfoTitle[63] = L'\0';
     wcsncpy(nid.szInfo, body, 255);
@@ -1582,4 +1583,8 @@ void TrayShowWarningBalloon(const char *preferred_device_id, const wchar_t *titl
     Shell_NotifyIconW(NIM_MODIFY, &nid);
 }
 
-} /* namespace octans_ui */
+void TrayShowWarningBalloon(const char *preferred_device_id, const wchar_t *title, const wchar_t *body) {
+    TrayShowBalloon(preferred_device_id, title, body, NIIF_WARNING);
+}
+
+} /* namespace batterysentinel_ui */

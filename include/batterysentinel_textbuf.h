@@ -1,5 +1,5 @@
-#ifndef OCTANS_TEXTBUF_H
-#define OCTANS_TEXTBUF_H
+#ifndef BATTERYSENTINEL_TEXTBUF_H
+#define BATTERYSENTINEL_TEXTBUF_H
 
 #include <stdarg.h>
 #include <stddef.h>
@@ -9,15 +9,15 @@
 extern "C" {
 #endif
 
-typedef struct octans_textbuf {
+typedef struct batterysentinel_textbuf {
     char *buf;
     size_t cap;
     size_t len;
     int truncated;
     FILE *fp;
-} octans_textbuf_t;
+} batterysentinel_textbuf_t;
 
-static inline void octans_tb_init(octans_textbuf_t *tb, char *buf, size_t cap, FILE *fp) {
+static inline void batterysentinel_tb_init(batterysentinel_textbuf_t *tb, char *buf, size_t cap, FILE *fp) {
     if (!tb) return;
     tb->buf = buf;
     tb->cap = cap;
@@ -27,7 +27,7 @@ static inline void octans_tb_init(octans_textbuf_t *tb, char *buf, size_t cap, F
     if (buf && cap) buf[0] = '\0';
 }
 
-static inline int octans_tb_vprintf(octans_textbuf_t *tb, const char *fmt, va_list ap) {
+static inline int batterysentinel_tb_vprintf(batterysentinel_textbuf_t *tb, const char *fmt, va_list ap) {
     if (!tb || !fmt) return -1;
     va_list copy;
     va_copy(copy, ap);
@@ -62,10 +62,10 @@ static inline int octans_tb_vprintf(octans_textbuf_t *tb, const char *fmt, va_li
     return n;
 }
 
-static inline int octans_tb_printf(octans_textbuf_t *tb, const char *fmt, ...) {
+static inline int batterysentinel_tb_printf(batterysentinel_textbuf_t *tb, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    int rc = octans_tb_vprintf(tb, fmt, ap);
+    int rc = batterysentinel_tb_vprintf(tb, fmt, ap);
     va_end(ap);
     return rc;
 }
