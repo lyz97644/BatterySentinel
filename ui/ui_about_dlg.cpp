@@ -1126,7 +1126,7 @@ static bool TakeResult(AboutState &st, LPARAM id, bool install, WPARAM &ok) {
 }
 
 static void OpenReleasePage(const AboutState &st) {
-    const wchar_t *url = st.upd.page_cn[0] ? st.upd.page_cn : L"https://github.com/BatterySentinel/BatterySentinel/releases/latest";
+    const wchar_t *url = st.upd.page_cn[0] ? st.upd.page_cn : L"https://github.com/lyz97644/BatterySentinel/releases/latest";
     if (!st.upd.used_cn_mirror && st.upd.page_global[0]) {
         url = st.upd.page_global;
     }
@@ -1143,7 +1143,7 @@ static void TriggerAboutButtonAction(AboutState &st, int btn_id) {
         if (st.phase == ABOUT_AVAILABLE || st.phase == ABOUT_ERROR) {
             OpenReleasePage(st);
         } else {
-            ShellExecuteW(nullptr, L"open", L"https://github.com/BatterySentinel/BatterySentinel", nullptr, nullptr, SW_SHOWNORMAL);
+            ShellExecuteW(nullptr, L"open", L"https://github.com/lyz97644/BatterySentinel", nullptr, nullptr, SW_SHOWNORMAL);
         }
         return;
     }

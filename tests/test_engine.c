@@ -496,7 +496,7 @@ static void test_feedback_fmt_and_send(void) {
 
     /* Device requests use separate Issue Form fields. Bugs and ideas use title/body. */
     {
-        const char prefix[] = "https://github.com/BatterySentinel/BatterySentinel/issues/new?title=";
+        const char prefix[] = "https://github.com/lyz97644/BatterySentinel/issues/new?title=";
         const char *brand = "罗技 & Co.";
         const char *model = "G PRO + #1";
         const char *env = "BatterySentinel v2.1.7 / Windows 11 22631";
@@ -518,7 +518,7 @@ static void test_feedback_fmt_and_send(void) {
                          kind == 0 ? "[Device]" : "[Bug]", brand, model);
                 ASSERT_TRUE(strcmp(title, expected_title) == 0);
                 if (kind == 0) {
-                    const char form[] = "https://github.com/BatterySentinel/BatterySentinel/issues/new?template=device_request.yml&title=";
+                    const char form[] = "https://github.com/lyz97644/BatterySentinel/issues/new?template=device_request.yml&title=";
                     ASSERT_TRUE(strncmp(url, form, sizeof(form) - 1u) == 0);
                     ASSERT_TRUE(decode_query_value(url, "brand", body, sizeof(body)) == 0 && strcmp(body, brand) == 0);
                     ASSERT_TRUE(decode_query_value(url, "model", body, sizeof(body)) == 0 && strcmp(body, model) == 0);
@@ -2038,9 +2038,10 @@ static void test_protocol_all_v1_suite(void) {
     ASSERT_EQ_INT(1, r.is_estimated);
     ASSERT_EQ_INT(BATTERYSENTINEL_PWR_CHARGING, r.power_state);
 
-    /* 5. DAREU TG Feature Report */
+    /* 5. DAREU TG Feature Report (echoed query reply, curr/max_lvl scale) */
     uint8_t dtg[65] = {0};
-    dtg[0] = 0x00; dtg[1] = 0x02; dtg[1 + 7] = 77;
+    dtg[0] = 0x00; dtg[1] = 0x02; dtg[1 + 2] = 0x07; dtg[1 + 3] = 0x80;
+    dtg[1 + 7] = 77; dtg[1 + 8] = 100; /* curr/max_lvl scale */
     batterysentinel_reading_init(&r);
     ASSERT_EQ_INT(1, batterysentinel_proto_parse_dareu_tg(dtg, sizeof(dtg), &r));
     ASSERT_EQ_INT(77, r.battery_percent);
@@ -6237,6 +6238,7 @@ static void test_v1225_issues_batch(void) {
     uint8_t tg_rep[65];
     memset(tg_rep, 0, sizeof(tg_rep));
     tg_rep[0] = 0x00u; tg_rep[1] = 0x12u; /* target 1 | CMD_S_READY (2) */
+    tg_rep[3] = 0x07u; tg_rep[4] = 0x80u; /* echoed TG query tail */
     tg_rep[7] = 0x01u; /* charging */
     tg_rep[8] = 85u;   /* curr_lvl */
     tg_rep[9] = 100u;  /* max_lvl */
@@ -6251,6 +6253,44 @@ static void test_v1225_issues_batch(void) {
     ASSERT_EQ_INT(1, batterysentinel_proto_parse_dareu_tg(tg_rep, sizeof(tg_rep), &r));
     ASSERT_EQ_INT(75, r.battery_percent);
     ASSERT_EQ_INT(BATTERYSENTINEL_PWR_DISCHARGING, r.power_state);
+
+    /* Real COOL98 (260D:0042) captures. The receiver answers the TG query
+     * (pkt = [target<<4|2, cmd, 0x07, 0x80]) with a level scale, but it also
+     * exposes static feature frames that carry no scale; those must be rejected
+     * instead of being reported as 1% / 25% + "charging". */
+    {
+        /* query reply captured on MI=03 UP=000C:0001 rid=0x01:
+         * 01 12 04 07 80 00 00 00 51 64 -> curr=0x51 (81), max=0x64 (100), status=0 */
+        uint8_t real_reply[65];
+        memset(real_reply, 0, sizeof(real_reply));
+        real_reply[0] = 0x01u; real_reply[1] = 0x12u; real_reply[2] = 0x04u;
+        real_reply[3] = 0x07u; real_reply[4] = 0x80u;
+        real_reply[7] = 0x00u; /* status: discharging */
+        real_reply[8] = 0x51u; /* curr */
+        real_reply[9] = 0x64u; /* max */
+        batterysentinel_reading_init(&r);
+        ASSERT_EQ_INT(1, batterysentinel_proto_parse_dareu_tg(real_reply, sizeof(real_reply), &r));
+        ASSERT_EQ_INT(81, r.battery_percent);
+        ASSERT_EQ_INT(BATTERYSENTINEL_PWR_DISCHARGING, r.power_state);
+
+        /* static frame "07 12 36 03 04 00 00 01 01 00 00 0F": no scale, no echo */
+        uint8_t static_a[65];
+        memset(static_a, 0, sizeof(static_a));
+        static_a[0] = 0x07u; static_a[1] = 0x12u; static_a[2] = 0x36u;
+        static_a[3] = 0x03u; static_a[4] = 0x04u;
+        static_a[7] = 0x01u; static_a[8] = 0x01u; static_a[9] = 0x00u;
+        batterysentinel_reading_init(&r);
+        ASSERT_EQ_INT(0, batterysentinel_proto_parse_dareu_tg(static_a, sizeof(static_a), &r));
+
+        /* static frame "00 12 0C 03 04 00 00 01 81 05 10 11": curr > max, no echo */
+        uint8_t static_b[65];
+        memset(static_b, 0, sizeof(static_b));
+        static_b[0] = 0x00u; static_b[1] = 0x12u; static_b[2] = 0x0Cu;
+        static_b[3] = 0x03u; static_b[4] = 0x04u;
+        static_b[7] = 0x01u; static_b[8] = 0x81u; static_b[9] = 0x05u;
+        batterysentinel_reading_init(&r);
+        ASSERT_EQ_INT(0, batterysentinel_proto_parse_dareu_tg(static_b, sizeof(static_b), &r));
+    }
 
     /* Dareu COOL98 receiver (260D:0042): exact-PID entry must describe a keyboard with a
      * concrete model name, not the 260D wildcard's "mouse" + HID "USB 2.4G Receiver". */

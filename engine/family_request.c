@@ -2711,14 +2711,25 @@ int batterysentinel_proto_parse_dareu_tg(const uint8_t *buf, size_t len, battery
         n = len - 1u;
     }
     if (n < 10u || (d[0] & 0x0Fu) != 2u) return 0;
+
+    /* A real battery reply echoes the TG query tail (pkt[3]=0x07, pkt[4]=0x80).
+     * The receiver also exposes static/passive feature frames (COOL98 answers a
+     * rid=0x00 query with "12 0C 03 04 ..." / "12 36 03 04 ...") whose level bytes
+     * are unrelated to the battery: curr is always 1 and max_lvl drifts between
+     * 0..5, which the old fallback turned into 20%..100% + a bogus "charging".
+     * So only echoed replies are accepted, and a 0 level means "no device in
+     * this slot" rather than 0%. */
+    if (d[2] != 0x07u || d[3] != 0x80u) return 0;
+
     uint8_t status = d[6];
     uint8_t curr = d[7];
     uint8_t max_lvl = d[8];
+    if (curr == 0u || curr > 100u) return 0;
+
     uint8_t pct;
-    if (max_lvl >= 2u && max_lvl < 100u && curr <= max_lvl) {
+    if (max_lvl >= 2u && max_lvl <= 100u && curr <= max_lvl) {
         pct = (uint8_t)(((unsigned)curr * 100u + (unsigned)max_lvl / 2u) / (unsigned)max_lvl);
     } else {
-        if (curr > 100u) return 0;
         pct = curr;
     }
     out->battery_percent = (int8_t)pct;
@@ -10259,15 +10270,19 @@ static int run_feature_or_output_live(const proto_entry_t *e,
             req[1] = batterysentinel_dec8(BATTERYSENTINEL_ENC8(0x81u, 118), 118u);
             ok = hid_query_out_ctx(&dev, req, olen, 4, 180u, 18, wrap_parse_family, (void *)e, out);
         } else if (e->variant == VAR_INDEP_DAREU_TG && dev.feature_len >= 64u) {
-            uint8_t rids[8];
+            /* Feature report ids that answer the TG query. The report descriptor
+             * of some receivers (COOL98 260D:0042) only advertises rid 0x00, which
+             * replies with a static frame; the real battery reply only comes back
+             * on other ids (0x01/0x02/0x04/0x06/0x08/...), so probe the whole
+             * 0x00..0x0F range after the descriptor-advertised ones. */
+            uint8_t rids[20];
             size_t rcnt = batterysentinel_hid_collect_feature_rids(&dev, rids, 5u);
-            static const uint8_t extra_rids[3] = { 0u, 7u, 10u };
-            for (size_t ei = 0; ei < 3u && rcnt < 8u; ++ei) {
+            for (uint8_t cand = 0u; cand <= 0x0Fu && rcnt < 20u; ++cand) {
                 int dup = 0;
                 for (size_t k = 0; k < rcnt; ++k) {
-                    if (rids[k] == extra_rids[ei]) { dup = 1; break; }
+                    if (rids[k] == cand) { dup = 1; break; }
                 }
-                if (!dup) rids[rcnt++] = extra_rids[ei];
+                if (!dup) rids[rcnt++] = cand;
             }
             /* DeviceBase.dll TgUsbHidDevice.Get_Bat_Status:
              * pkt[1]=target_dev<<4 (0x10 wireless dongle slot 1, 0x00 wired/direct), pkt[2]=0x04 (legacy 0x03), pkt[3]=0x07, pkt[4]=0x80 */
@@ -10286,7 +10301,16 @@ static int run_feature_or_output_live(const proto_entry_t *e,
                     req[off + 1u] = tg_variants[vi][1];
                     req[off + 2u] = 0x07u;
                     req[off + 3u] = 0x80u;
-                    ok = hid_query_feat_parse(&dev, req, flen, rids[ri], 4, 25u, 10, batterysentinel_proto_parse_dareu_tg, out);
+                    if (batterysentinel_hid_set_feature(&dev, req, flen) != 0) continue;
+                    /* The reply must be read immediately: COOL98 replaces the echoed
+                     * answer with a static frame within a few milliseconds, so the
+                     * generic 25 ms poll below would only ever see garbage. */
+                    uint8_t resp[128];
+                    for (int t = 0; t < 3 && !ok; ++t) {
+                        if (t > 0) Sleep(15u);
+                        int n = batterysentinel_hid_get_feature(&dev, rids[ri], resp, flen);
+                        if (n >= 10 && batterysentinel_proto_parse_dareu_tg(resp, (size_t)n, out)) ok = 1;
+                    }
                 }
             }
         } else if (e->variant == VAR_INDEP_IQUNIX_TEXTHEX && dev.output_len >= 32u && dev.can_read &&

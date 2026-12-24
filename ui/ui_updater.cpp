@@ -8,10 +8,10 @@ namespace batterysentinel_ui {
 /* Default dual-source update endpoints (CN fast AtomGit primary + GitHub fallback) */
 static constexpr const wchar_t *kUrlAtomGitApi     = L"https://atomgit.com/api/v5/repos/BatterySentinel/BatterySentinel/releases/latest";
 static constexpr const wchar_t *kUrlManifestCn     = L"https://raw.atomgit.com/BatterySentinel/BatterySentinel/raw/main/latest.json";
-static constexpr const wchar_t *kUrlManifestGlobal = L"https://raw.githubusercontent.com/BatterySentinel/BatterySentinel/main/latest.json";
-static constexpr const wchar_t *kUrlGithubApi      = L"https://api.github.com/repos/BatterySentinel/BatterySentinel/releases/latest";
+static constexpr const wchar_t *kUrlManifestGlobal = L"https://raw.githubusercontent.com/lyz97644/BatterySentinel/main/latest.json";
+static constexpr const wchar_t *kUrlGithubApi      = L"https://api.github.com/repos/lyz97644/BatterySentinel/releases/latest";
 static constexpr const wchar_t *kDefaultPageCn     = L"https://atomgit.com/BatterySentinel/BatterySentinel/releases";
-static constexpr const wchar_t *kDefaultPageGlobal = L"https://github.com/BatterySentinel/BatterySentinel/releases/latest";
+static constexpr const wchar_t *kDefaultPageGlobal = L"https://github.com/lyz97644/BatterySentinel/releases/latest";
 
 /* ============================================================================
  * Minimal WinHTTP & CNG BCrypt Dynamic Bindings (ZERO static DLL imports!)
@@ -650,7 +650,7 @@ static bool ParseRelease(char *body, bool cn, bool manifest, UpdateInfo *out) {
     if (!ValidVersion(ver)) return false;
     strcpy(out->latest_version, ver);
     char urls[2][256] = {};
-    static const char *const bases[] = {"https://atomgit.com/BatterySentinel/BatterySentinel", "https://github.com/BatterySentinel/BatterySentinel"};
+    static const char *const bases[] = {"https://atomgit.com/BatterySentinel/BatterySentinel", "https://github.com/lyz97644/BatterySentinel"};
     for (int i = 0; i < 2; ++i)
         snprintf(urls[i], sizeof(urls[i]), "%s/releases/download/v%s/BatterySentinel-Setup-v%s.exe", bases[i], ver, ver);
     if (manifest) {

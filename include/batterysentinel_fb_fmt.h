@@ -372,7 +372,7 @@ static inline int fb_build_github_url(int kind,
     if (kind == 2 && (!idea_title || !idea_title[strspn(idea_title, " \t\r\n")] ||
                       strpbrk(idea_title, "\r\n"))) return -1;
 
-    static const char base[] = "https://github.com/BatterySentinel/BatterySentinel/issues/new?";
+    static const char base[] = "https://github.com/lyz97644/BatterySentinel/issues/new?";
     const char *prefix = kind == 0 ? "template=device_request.yml&title=" : "title=";
     const char *tag = kind == 0 ? "[Device] " : (kind == 1 ? "[Bug] " : "[Idea] ");
     if (!brand) brand = "";

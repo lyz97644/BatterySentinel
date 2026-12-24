@@ -15,7 +15,7 @@ static bool Fetch(WinHttpApi &, const wchar_t *url, char *buf, size_t cap, size_
 
 static void Reply(int i, const char *version, const char *digest = sha) {
     char url[256];
-    const char *repo = i % 2 ? "github.com/BatterySentinel" : "atomgit.com/BatterySentinel";
+    const char *repo = i % 2 ? "github.com/lyz97644" : "atomgit.com/BatterySentinel";
     snprintf(url, sizeof(url), "https://%s/BatterySentinel/releases/download/v%s/BatterySentinel-Setup-v%s.exe", repo, version, version);
     if (i < 2) {
         const char *fmt = i ?
